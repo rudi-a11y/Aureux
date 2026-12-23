@@ -1,0 +1,12 @@
+{
+  "appId": "com.aureusidx.app",
+  "appName": "AureusIDX",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#070b14",
+    "allowMixedContent": false
+  }
+}

@@ -1,0 +1,3013 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AureusIDX — Pantau Emas Antam, Saham, IHSG & Broker Indonesia</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- RESET CONFIRM MODAL -->
+  <div id="resetModal" class="modal-backdrop closed fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="surface-card rounded-3xl p-6 max-w-sm w-full shadow-glass text-center">
+      <div class="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-base font-extrabold">Reset Semua Pengaturan?</h3>
+      <p class="text-xs text-[var(--text-muted)] mt-1.5 mb-5">
+        Tema, bahasa, warna aksen, watchlist, alert harga, dan preferensi tampilan akan dikembalikan ke default.
+      </p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="cancelResetBtn" type="button" class="py-2.5 rounded-xl surface-muted text-xs font-bold hover:opacity-85 transition">Batal</button>
+        <button id="confirmResetBtn" type="button" class="py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold transition">Ya, Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            gold: {
+              400: '#F5C451',
+              500: '#D9A426',
+              600: '#B58315',
+            },
+            emeraldIdx: {
+              400: '#34D399',
+              500: '#10B981',
+              600: '#059669',
+            },
+          },
+          boxShadow: {
+            glass: '0 20px 50px -15px rgba(0,0,0,0.45)',
+            soft: '0 8px 30px -12px rgba(15,23,42,0.12)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-app: #f4f6f8;
+      --bg-card: rgba(255, 255, 255, 0.92);
+      --bg-elevated: #ffffff;
+      --bg-muted: #eef1f5;
+      --border-subtle: rgba(15, 23, 42, 0.08);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent-gold: #c99214;
+      --accent-emerald: #059669;
+      --accent-rose: #e11d48;
+      --chart-grid: rgba(15, 23, 42, 0.07);
+      --chart-tick: #64748b;
+    }
+
+    html.dark {
+      --bg-app: #070b14;
+      --bg-card: rgba(15, 23, 42, 0.72);
+      --bg-elevated: #0f172a;
+      --bg-muted: rgba(30, 41, 59, 0.65);
+      --border-subtle: rgba(148, 163, 184, 0.14);
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent-gold: #f5c451;
+      --accent-emerald: #34d399;
+      --accent-rose: #fb7185;
+      --chart-grid: rgba(148, 163, 184, 0.1);
+      --chart-tick: #94a3b8;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      transition: background-color 0.35s ease, color 0.35s ease;
+      overflow-x: hidden;
+    }
+
+    /* Ambient background glow */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(600px circle at 12% 8%, rgba(217, 164, 38, 0.12), transparent 60%),
+        radial-gradient(700px circle at 88% 12%, rgba(16, 185, 129, 0.11), transparent 55%),
+        radial-gradient(650px circle at 50% 100%, rgba(56, 189, 248, 0.07), transparent 60%);
+      transition: opacity 0.4s ease;
+    }
+    html:not(.dark) .ambient-bg {
+      background:
+        radial-gradient(600px circle at 12% 8%, rgba(217, 164, 38, 0.09), transparent 60%),
+        radial-gradient(700px circle at 88% 12%, rgba(16, 185, 129, 0.08), transparent 55%);
+    }
+
+    .surface-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: background-color 0.3s ease, border-color 0.3s ease, transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .surface-card:hover {
+      border-color: rgba(217, 164, 38, 0.28);
+    }
+
+    .surface-muted {
+      background: var(--bg-muted);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* Price tick flash animations */
+    @keyframes flashUp {
+      0% { background-color: rgba(16, 185, 129, 0.28); }
+      100% { background-color: transparent; }
+    }
+    @keyframes flashDown {
+      0% { background-color: rgba(244, 63, 94, 0.28); }
+      100% { background-color: transparent; }
+    }
+    .tick-up { animation: flashUp 0.9s ease-out; border-radius: 0.5rem; }
+    .tick-down { animation: flashDown 0.9s ease-out; border-radius: 0.5rem; }
+
+    /* View fade & lift */
+    @keyframes viewEnter {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-enter { animation: viewEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    /* Biometric scanner animations */
+    @keyframes scanBeam {
+      0% { transform: translateY(-28px); opacity: 0.2; }
+      50% { transform: translateY(28px); opacity: 1; }
+      100% { transform: translateY(-28px); opacity: 0.2; }
+    }
+    @keyframes ringPulse {
+      0%, 100% { transform: scale(1); opacity: 0.55; }
+      50% { transform: scale(1.08); opacity: 0.95; }
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .scanner-beam { animation: scanBeam 1.6s ease-in-out infinite; }
+    .ring-pulse { animation: ringPulse 2.2s ease-in-out infinite; }
+    .ring-spin { animation: spinSlow 6s linear infinite; }
+    .shake { animation: shakeX 0.38s ease-in-out; }
+
+    /* Ticker marquee */
+    @keyframes marqueeScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .ticker-track {
+      display: flex;
+      width: max-content;
+      animation: marqueeScroll 38s linear infinite;
+    }
+    .ticker-track:hover { animation-play-state: paused; }
+
+    /* Live dot */
+    @keyframes livePing {
+      0% { transform: scale(1); opacity: 0.9; }
+      75%, 100% { transform: scale(2.2); opacity: 0; }
+    }
+    .live-ping { animation: livePing 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
+
+    /* Biometric lock fade out */
+    .lock-overlay {
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s ease;
+    }
+    .lock-overlay.unlocked {
+      opacity: 0;
+      transform: scale(1.04);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Drawer slide */
+    .drawer-panel {
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .drawer-panel.closed { transform: translateX(100%); }
+    .drawer-backdrop {
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+    .drawer-backdrop.closed { opacity: 0; visibility: hidden; pointer-events: none; }
+
+    /* Tabular numbers */
+    .tnum { font-variant-numeric: tabular-nums; }
+
+    /* Accent color presets */
+    html[data-accent="gold"] { --accent-gold: #d9a426; --accent-primary: #d9a426; }
+    html.dark[data-accent="gold"] { --accent-gold: #f5c451; --accent-primary: #f5c451; }
+    html[data-accent="emerald"] { --accent-gold: #059669; --accent-primary: #10b981; }
+    html.dark[data-accent="emerald"] { --accent-gold: #34d399; --accent-primary: #34d399; }
+    html[data-accent="sky"] { --accent-gold: #0284c7; --accent-primary: #0ea5e9; }
+    html.dark[data-accent="sky"] { --accent-gold: #38bdf8; --accent-primary: #38bdf8; }
+    html[data-accent="violet"] { --accent-gold: #7c3aed; --accent-primary: #8b5cf6; }
+    html.dark[data-accent="violet"] { --accent-gold: #a78bfa; --accent-primary: #a78bfa; }
+    html[data-accent="rose"] { --accent-gold: #e11d48; --accent-primary: #f43f5e; }
+    html.dark[data-accent="rose"] { --accent-gold: #fb7185; --accent-primary: #fb7185; }
+
+    /* Density / font scale */
+    html[data-density="compact"] { font-size: 14px; }
+    html[data-density="normal"] { font-size: 15.5px; }
+    html[data-density="comfortable"] { font-size: 17px; }
+
+    /* Reduced motion override */
+    html.reduce-motion *,
+    html.reduce-motion *::before,
+    html.reduce-motion *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+
+    /* Reset confirm modal */
+    .modal-backdrop {
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+    .modal-backdrop.closed {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="antialiased min-h-screen">
+  <div class="ambient-bg"></div>
+
+  <!-- BIOMETRIC / FACE ID LOCK SCREEN -->
+  <div id="lockScreen" class="lock-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/92 backdrop-blur-2xl">
+    <div id="lockCard" class="w-full max-w-sm rounded-3xl border border-white/10 bg-slate-900/80 p-7 text-center text-white shadow-glass relative overflow-hidden">
+      <div class="absolute -top-24 -right-24 w-48 h-48 rounded-full bg-amber-400/15 blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -left-24 w-48 h-48 rounded-full bg-emerald-400/15 blur-3xl pointer-events-none"></div>
+
+      <!-- Brand -->
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-medium text-amber-300 mb-5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        AureusIDX Security
+      </div>
+
+      <h1 class="text-xl font-bold tracking-tight">Verifikasi Identitas</h1>
+      <p id="lockSubtitle" class="text-xs text-slate-400 mt-1.5 mb-6">
+        Gunakan Face ID, Sidik Jari, atau PIN untuk membuka portofolio & harga live
+      </p>
+
+      <!-- Biometric View -->
+      <div id="biometricView" class="flex flex-col items-center">
+        <button id="biometricBtn" type="button" class="group relative w-32 h-32 rounded-full flex items-center justify-center focus:outline-none mb-5 transition-transform active:scale-95" aria-label="Pindai biometrik">
+          <!-- Outer rotating dashed ring -->
+          <svg class="absolute inset-0 w-full h-full ring-spin text-amber-400/40" viewBox="0 0 120 120" fill="none">
+            <circle cx="60" cy="60" r="56" stroke="currentColor" stroke-width="1.5" stroke-dasharray="10 8" />
+          </svg>
+          <!-- Pulsing glow ring -->
+          <div id="bioGlowRing" class="absolute inset-3 rounded-full border border-emerald-400/40 bg-gradient-to-br from-emerald-500/10 to-amber-500/10 ring-pulse"></div>
+
+          <!-- Scanner laser beam -->
+          <div id="scanBeam" class="hidden absolute left-7 right-7 h-0.5 bg-gradient-to-r from-transparent via-emerald-300 to-transparent shadow-[0_0_12px_#34d399] scanner-beam"></div>
+
+          <!-- Face ID / Fingerprint icon -->
+          <div id="bioIconWrap" class="relative z-10 text-emerald-300 transition-all duration-300 group-hover:scale-105">
+            <i id="bioIcon" data-lucide="scan-face" class="w-12 h-12"></i>
+          </div>
+        </button>
+
+        <!-- Biometric Method Toggle -->
+        <div class="inline-flex p-1 rounded-xl bg-white/5 border border-white/10 mb-5">
+          <button type="button" data-bio-mode="face" class="bio-mode-btn px-3.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-300 transition">Face ID</button>
+          <button type="button" data-bio-mode="finger" class="bio-mode-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">Sidik Jari</button>
+        </div>
+
+        <button id="unlockBioAction" type="button" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-semibold text-sm shadow-lg shadow-emerald-500/20 transition transform active:scale-[0.98] flex items-center justify-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          <span id="unlockBioLabel">Pindai Face ID</span>
+        </button>
+
+        <p id="webauthnHint" class="text-[11px] text-slate-400 mt-3 leading-relaxed">
+          Memeriksa sensor biometrik perangkat…
+        </p>
+
+        <button id="switchToPinBtn" type="button" class="mt-4 text-xs text-amber-300 hover:text-amber-200 underline underline-offset-4 transition">
+          Atau masuk dengan PIN keamanan
+        </button>
+      </div>
+
+      <!-- PIN Fallback View -->
+      <div id="pinView" class="hidden">
+        <div class="flex justify-center gap-3 mb-5">
+          <span class="pin-dot w-3.5 h-3.5 rounded-full border border-slate-500 transition-all"></span>
+          <span class="pin-dot w-3.5 h-3.5 rounded-full border border-slate-500 transition-all"></span>
+          <span class="pin-dot w-3.5 h-3.5 rounded-full border border-slate-500 transition-all"></span>
+          <span class="pin-dot w-3.5 h-3.5 rounded-full border border-slate-500 transition-all"></span>
+        </div>
+        <p id="pinError" class="text-[11px] text-rose-400 h-4 mb-2"></p>
+        <div class="grid grid-cols-3 gap-2.5 max-w-[230px] mx-auto mb-4">
+          <button type="button" data-pin="1" class="pin-key h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-lg font-semibold transition active:scale-95">1</button>
+          <button type="button" data-pin="2" class="pin-key h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-lg font-semibold transition active:scale-95">2</button>
+          <button type="button" data-pin="3" class="pin-key h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-lg font-semibold transition active:scale-95">3</button>
+          <button type="button" data-pin="4" class="pin-key h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-lg font-semibold transition active:scale-95">4</button>
+          <button type="button" data-pin="5" class="pin-key h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-lg font-semibold transition active:scale-95">5</button>
+          <button type="button" data-pin="6" class="pin-key h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-lg font-semibold transition active:scale-95">6</button>
+          <button type="button" data-pin="7" class="pin-key h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-lg font-semibold transition active:scale-95">7</button>
+          <button type="button" data-pin="8" class="pin-key h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-lg font-semibold transition active:scale-95">8</button>
+          <button type="button" data-pin="9" class="pin-key h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-lg font-semibold transition active:scale-95">9</button>
+          <button type="button" id="pinClearBtn" class="h-12 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-slate-300 transition active:scale-95">Hapus</button>
+          <button type="button" data-pin="0" class="pin-key h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-lg font-semibold transition active:scale-95">0</button>
+          <button type="button" id="pinBackBtn" class="h-12 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-slate-300 transition active:scale-95" aria-label="Backspace">
+            <i data-lucide="delete" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-400 mb-3">PIN default demo: <span class="text-white font-semibold">1234</span></p>
+        <button id="switchToBioBtn" type="button" class="text-xs text-emerald-300 hover:text-emerald-200 underline underline-offset-4 transition">
+          Kembali ke Face ID / Sidik Jari
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- MAIN SHELL -->
+  <div id="appShell" class="relative z-10 min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] backdrop-blur-xl">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <!-- Logo -->
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-emerald-500 flex items-center justify-center text-slate-950 shadow-lg shadow-amber-500/20">
+            <i data-lucide="trending-up" class="w-5 h-5 stroke-[2.5]"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold tracking-tight text-base leading-none">Aureus<span class="text-[var(--accent-gold)]">IDX</span></span>
+              <span class="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-500 dark:text-emerald-400">
+                <span class="relative flex h-1.5 w-1.5">
+                  <span id="headerLivePing" class="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 live-ping"></span>
+                  <span id="headerLiveDot" class="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
+                </span>
+                <span id="headerLiveText">LIVE</span>
+              </span>
+            </div>
+            <p class="text-[10px] text-[var(--text-muted)] leading-tight mt-0.5 hidden sm:block">Acuan 23 Des 2026 · Simulasi Real-Time</p>
+          </div>
+        </div>
+
+        <!-- Desktop Nav -->
+        <nav class="hidden md:flex items-center gap-1 p-1 rounded-2xl surface-muted">
+          <button type="button" data-tab="overview" class="nav-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> Ringkasan
+          </button>
+          <button type="button" data-tab="gold" class="nav-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+            <i data-lucide="gem" class="w-3.5 h-3.5"></i> Emas Antam
+          </button>
+          <button type="button" data-tab="stocks" class="nav-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+            <i data-lucide="candlestick-chart" class="w-3.5 h-3.5"></i> Saham & IHSG
+          </button>
+          <button type="button" data-tab="brokers" class="nav-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+            <i data-lucide="building-2" class="w-3.5 h-3.5"></i> Semua Broker
+          </button>
+          <button type="button" data-tab="settings" class="nav-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Alert & Tema
+          </button>
+        </nav>
+
+        <!-- Actions -->
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Play/Pause Live Feed -->
+          <button id="toggleFeedBtn" type="button" class="p-2 rounded-xl surface-muted hover:border-amber-500/40 transition text-[var(--text-secondary)]" title="Jeda / Lanjutkan Simulasi Live">
+            <i id="feedIcon" data-lucide="pause" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Quick Language Switcher -->
+          <button id="langQuickBtn" type="button" class="px-2.5 py-2 rounded-xl surface-muted hover:border-amber-500/40 transition text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wide" title="Ganti Bahasa / Switch Language">
+            <span id="langQuickLabel">ID</span>
+          </button>
+
+          <!-- Theme Dropdown -->
+          <div class="relative">
+            <button id="themeMenuBtn" type="button" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl surface-muted hover:border-amber-500/40 transition text-xs font-medium text-[var(--text-secondary)]" aria-haspopup="true" aria-expanded="false">
+              <i id="themeBtnIcon" data-lucide="moon" class="w-4 h-4"></i>
+              <span id="themeBtnLabel" class="hidden sm:inline">Dark</span>
+              <i data-lucide="chevron-down" class="w-3 h-3 opacity-70"></i>
+            </button>
+            <div id="themeDropdown" class="hidden absolute right-0 mt-2 w-44 rounded-2xl surface-card shadow-glass p-1.5 z-40">
+              <button type="button" data-theme-choice="dark" class="theme-option w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium hover:bg-[var(--bg-muted)] transition">
+                <span class="flex items-center gap-2"><i data-lucide="moon" class="w-3.5 h-3.5"></i> Dark</span>
+                <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-500 hidden check-icon"></i>
+              </button>
+              <button type="button" data-theme-choice="light" class="theme-option w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium hover:bg-[var(--bg-muted)] transition">
+                <span class="flex items-center gap-2"><i data-lucide="sun" class="w-3.5 h-3.5"></i> Light</span>
+                <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-500 hidden check-icon"></i>
+              </button>
+              <button type="button" data-theme-choice="system" class="theme-option w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium hover:bg-[var(--bg-muted)] transition">
+                <span class="flex items-center gap-2"><i data-lucide="monitor" class="w-3.5 h-3.5"></i> Use System</span>
+                <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-500 hidden check-icon"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Manual Lock -->
+          <button id="lockAppBtn" type="button" class="p-2 rounded-xl surface-muted hover:border-rose-500/40 hover:text-rose-400 transition text-[var(--text-secondary)]" title="Kunci Aplikasi">
+            <i data-lucide="lock" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Running Ticker Tape -->
+      <div id="tickerTapeBar" class="border-t border-[var(--border-subtle)] overflow-hidden py-1.5 bg-[var(--bg-elevated)]/60">
+        <div id="tickerTrack" class="ticker-track text-xs tnum"></div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-10">
+      <!-- Status Strip -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-5 text-xs">
+        <div class="flex items-center gap-2 text-[var(--text-muted)]">
+          <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+          <span>Pembaruan terakhir: <strong id="lastUpdatedText" class="text-[var(--text-primary)] tnum">--:--:-- WIB</strong></span>
+          <span class="hidden sm:inline">•</span>
+          <span class="hidden sm:inline text-amber-600 dark:text-amber-400 font-medium">Acuan 23 Des 2026 (Simulasi tick live)</span>
+        </div>
+        <button id="manualRefreshBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg surface-muted hover:border-emerald-500/40 text-[var(--text-secondary)] transition">
+          <i data-lucide="refresh-cw" class="w-3 h-3"></i> Segarkan Harga
+        </button>
+      </div>
+
+      <!-- VIEW: OVERVIEW -->
+      <section id="view-overview" class="app-view view-enter space-y-5">
+        <!-- Hero KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="surface-card rounded-2xl p-4 cursor-pointer" data-goto-tab="gold">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium text-[var(--text-muted)] flex items-center gap-1.5">
+                <i data-lucide="gem" class="w-3.5 h-3.5 text-[var(--accent-gold)]"></i> Emas Antam (1 gr)
+              </span>
+              <span id="kpiAntamBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 dark:text-rose-400 tnum">-0,33%</span>
+            </div>
+            <div id="kpiAntamPrice" class="text-2xl font-extrabold tracking-tight tnum">Rp 2.430.000</div>
+            <p class="text-[11px] text-[var(--text-muted)] mt-1 tnum">Kemarin: Rp 2.438.000 (-Rp 8.000)</p>
+          </div>
+
+          <div class="surface-card rounded-2xl p-4 cursor-pointer" data-goto-tab="gold">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium text-[var(--text-muted)] flex items-center gap-1.5">
+                <i data-lucide="repeat" class="w-3.5 h-3.5 text-amber-500"></i> Buyback Antam
+              </span>
+              <span id="kpiSpreadBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 tnum">Spread 11,6%</span>
+            </div>
+            <div id="kpiBuybackPrice" class="text-2xl font-extrabold tracking-tight tnum">Rp 2.149.000</div>
+            <p class="text-[11px] text-[var(--text-muted)] mt-1 tnum">Selisih jual-beli: <span id="kpiSpreadRp">Rp 281.000</span></p>
+          </div>
+
+          <div class="surface-card rounded-2xl p-4 cursor-pointer" data-goto-tab="stocks">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium text-[var(--text-muted)] flex items-center gap-1.5">
+                <i data-lucide="activity" class="w-3.5 h-3.5 text-emerald-500"></i> IHSG (IDX)
+              </span>
+              <span id="kpiIhsgBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 tnum">+0,05%</span>
+            </div>
+            <div id="kpiIhsgPrice" class="text-2xl font-extrabold tracking-tight tnum">5.189,21</div>
+            <p class="text-[11px] text-[var(--text-muted)] mt-1 tnum">Open 5.197,61 · Prev 5.186,45</p>
+          </div>
+
+          <div class="surface-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium text-[var(--text-muted)] flex items-center gap-1.5">
+                <i data-lucide="globe" class="w-3.5 h-3.5 text-sky-500"></i> Spot Emas Dunia
+              </span>
+              <span id="kpiSpotBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 tnum">+$12,33</span>
+            </div>
+            <div id="kpiSpotPrice" class="text-2xl font-extrabold tracking-tight tnum">$3.602,56<span class="text-xs font-medium text-[var(--text-muted)]">/oz</span></div>
+            <p class="text-[11px] text-[var(--text-muted)] mt-1 tnum">USD/IDR: <span id="kpiUsdIdr">Rp 18.424</span> · Rp 2,13jt/gr</p>
+          </div>
+        </div>
+
+        <!-- Primary Chart & Top Movers -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="lg:col-span-2 surface-card rounded-3xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-base font-bold">Grafik Pergerakan Utama</h2>
+                <p class="text-xs text-[var(--text-muted)]">Pilih aset dan rentang waktu untuk analisis interaktif</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex p-1 rounded-xl surface-muted">
+                  <button type="button" data-main-asset="ihsg" class="main-asset-btn px-3 py-1 rounded-lg text-xs font-semibold transition">IHSG</button>
+                  <button type="button" data-main-asset="antam" class="main-asset-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Emas Antam</button>
+                  <button type="button" data-main-asset="antm" class="main-asset-btn px-3 py-1 rounded-lg text-xs font-semibold transition">ANTM</button>
+                </div>
+                <div class="inline-flex p-1 rounded-xl surface-muted">
+                  <button type="button" data-tf="1H" class="tf-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">1H</button>
+                  <button type="button" data-tf="1M" class="tf-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">1M</button>
+                  <button type="button" data-tf="1B" class="tf-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">1B</button>
+                  <button type="button" data-tf="3B" class="tf-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">3B</button>
+                </div>
+              </div>
+            </div>
+            <div class="relative h-72 w-full">
+              <canvas id="mainOverviewChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Top Movers & Quick Watchlist -->
+          <div class="surface-card rounded-3xl p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-base font-bold">Saham Sorotan</h2>
+              <button type="button" data-goto-tab="stocks" class="text-xs font-semibold text-emerald-500 hover:text-emerald-400 transition">Lihat semua →</button>
+            </div>
+            <div id="overviewMoversList" class="space-y-2 flex-1"></div>
+          </div>
+        </div>
+
+        <!-- Bottom Overview Row: Top Broker Summary Snapshot + Quick Gold Calc -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="surface-card rounded-3xl p-5">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h2 class="text-base font-bold">Ringkasan Aktivitas Broker IDX</h2>
+                <p class="text-xs text-[var(--text-muted)]">Top Net Buy & Net Sell simulasi lintas sekuritas</p>
+              </div>
+              <button type="button" data-goto-tab="brokers" class="text-xs font-semibold text-[var(--accent-gold)] hover:opacity-80 transition">Semua Broker →</button>
+            </div>
+            <div id="overviewBrokerSnap" class="grid grid-cols-2 gap-3 text-xs"></div>
+          </div>
+
+          <div class="surface-card rounded-3xl p-5">
+            <h2 class="text-base font-bold mb-1">Kalkulator Cepat Buyback Emas</h2>
+            <p class="text-xs text-[var(--text-muted)] mb-4">Hitung estimasi nilai cair emas batangan Antam saat ini</p>
+            <div class="grid grid-cols-2 gap-3 mb-4">
+              <label class="block">
+                <span class="text-[11px] text-[var(--text-muted)]">Berat (gram)</span>
+                <input id="quickGoldGrams" type="number" min="0.5" step="0.5" value="10" class="mt-1 w-full px-3 py-2 rounded-xl surface-muted text-sm font-semibold tnum focus:outline-none focus:ring-2 focus:ring-amber-500/50" />
+              </label>
+              <label class="block">
+                <span class="text-[11px] text-[var(--text-muted)]">Harga Beli/gr (Rp)</span>
+                <input id="quickGoldBuyPrice" type="number" min="100000" step="10000" value="2050000" class="mt-1 w-full px-3 py-2 rounded-xl surface-muted text-sm font-semibold tnum focus:outline-none focus:ring-2 focus:ring-amber-500/50" />
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-3 p-3.5 rounded-2xl surface-muted">
+              <div>
+                <div class="text-[11px] text-[var(--text-muted)]">Estimasi Buyback</div>
+                <div id="quickGoldOutValue" class="text-base font-extrabold tnum mt-0.5">Rp 21.490.000</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-[var(--text-muted)]">Estimasi Untung/Rugi</div>
+                <div id="quickGoldOutProfit" class="text-base font-extrabold tnum text-emerald-500 mt-0.5">+Rp 990.000</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: GOLD (EMAS ANTAM) -->
+      <section id="view-gold" class="app-view hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="lg:col-span-2 surface-card rounded-3xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-lg font-bold flex items-center gap-2">
+                  <i data-lucide="gem" class="w-5 h-5 text-[var(--accent-gold)]"></i> Grafik Harga Emas Antam vs Buyback
+                </h2>
+                <p class="text-xs text-[var(--text-muted)]">Acuan Logam Mulia per gram (IDR) — 30 hari terakhir & tick simulasi</p>
+              </div>
+              <div class="text-right">
+                <div id="goldHeroSell" class="text-xl font-extrabold tnum text-[var(--accent-gold)]">Rp 2.430.000</div>
+                <div id="goldHeroBuyback" class="text-xs text-[var(--text-muted)] tnum">Buyback: Rp 2.149.000</div>
+              </div>
+            </div>
+            <div class="relative h-72 w-full">
+              <canvas id="goldDetailChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Full Gold Calculator -->
+          <div class="surface-card rounded-3xl p-5 flex flex-col justify-between">
+            <div>
+              <h2 class="text-base font-bold mb-1">Simulasi Investasi Emas</h2>
+              <p class="text-xs text-[var(--text-muted)] mb-4">Bandingkan modal beli vs harga buyback Antam live</p>
+              <div class="space-y-3">
+                <label class="block">
+                  <span class="text-xs text-[var(--text-muted)]">Pilih Pecahan / Berat (gram)</span>
+                  <input id="calcGoldWeight" type="number" min="0.5" step="0.5" value="5" class="mt-1 w-full px-3.5 py-2.5 rounded-xl surface-muted text-sm font-bold tnum focus:outline-none focus:ring-2 focus:ring-amber-500/50" />
+                </label>
+                <label class="block">
+                  <span class="text-xs text-[var(--text-muted)]">Harga Beli Rata-rata per Gram (Rp)</span>
+                  <input id="calcGoldEntry" type="number" min="100000" step="5000" value="2100000" class="mt-1 w-full px-3.5 py-2.5 rounded-xl surface-muted text-sm font-bold tnum focus:outline-none focus:ring-2 focus:ring-amber-500/50" />
+                </label>
+              </div>
+            </div>
+
+            <div class="mt-5 space-y-2.5 p-4 rounded-2xl surface-muted text-xs">
+              <div class="flex justify-between">
+                <span class="text-[var(--text-muted)]">Total Modal Beli</span>
+                <span id="calcGoldModal" class="font-bold tnum">Rp 10.500.000</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-[var(--text-muted)]">Nilai Buyback Sekarang</span>
+                <span id="calcGoldNow" class="font-bold tnum">Rp 10.745.000</span>
+              </div>
+              <div class="flex justify-between border-t border-[var(--border-subtle)] pt-2">
+                <span class="font-semibold">Selisih (Untung / Rugi)</span>
+                <span id="calcGoldPL" class="font-extrabold tnum text-emerald-500">+Rp 245.000 (+2,33%)</span>
+              </div>
+              <p class="text-[11px] text-[var(--text-muted)] pt-1">
+                *Belum termasuk potensi pajak PPh 22 sesuai ketentuan pembelian/buyback emas batangan yang berlaku.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Pecahan Emas -->
+        <div class="surface-card rounded-3xl p-5 overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold">Daftar Harga Pecahan Logam Mulia</h2>
+              <p class="text-xs text-[var(--text-muted)]">Perbandingan estimasi pecahan Antam & referensi Pegadaian (23 Des 2026)</p>
+            </div>
+            <span class="text-[11px] px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">Update 23 Des 2026</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="text-[11px] uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-subtle)]">
+                  <th class="py-2.5 pr-4">Berat</th>
+                  <th class="py-2.5 px-4 text-right">Estimasi Antam (Rp)</th>
+                  <th class="py-2.5 px-4 text-right">Pegadaian (Rp)</th>
+                  <th class="py-2.5 px-4 text-right">Buyback Antam (Rp)</th>
+                  <th class="py-2.5 pl-4 text-right">Harga/gr Antam</th>
+                </tr>
+              </thead>
+              <tbody id="goldTableBody" class="divide-y divide-[var(--border-subtle)] tnum"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: STOCKS & IHSG -->
+      <section id="view-stocks" class="app-view hidden space-y-5">
+        <div class="surface-card rounded-3xl p-5">
+          <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-xl font-extrabold tracking-tight">IHSG — Indeks Harga Saham Gabungan</h2>
+                <span id="stocksIhsgBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 tnum">+0,05%</span>
+              </div>
+              <p class="text-xs text-[var(--text-muted)] mt-1 tnum">
+                Pembukaan: 5.197,61 • Sebelumnya: 5.186,45 • Sesi I: 5.222,36
+              </p>
+            </div>
+            <div id="stocksIhsgVal" class="text-3xl font-extrabold tnum tracking-tight">5.189,21</div>
+          </div>
+          <div class="relative h-60 w-full">
+            <canvas id="ihsgIntradayChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Search, Filter & Table -->
+        <div class="surface-card rounded-3xl p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div class="relative flex-1 max-w-sm">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"></i>
+              <input id="stockSearchInput" type="text" placeholder="Cari emiten (cth: BBCA, ANTM, TLKM)..." class="w-full pl-10 pr-4 py-2 rounded-xl surface-muted text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50" />
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5" id="stockCategoryChips">
+              <button type="button" data-cat="Semua" class="cat-chip px-3 py-1.5 rounded-xl text-xs font-semibold transition">Semua</button>
+              <button type="button" data-cat="Perbankan" class="cat-chip px-3 py-1.5 rounded-xl text-xs font-semibold transition">Perbankan</button>
+              <button type="button" data-cat="Tambang" class="cat-chip px-3 py-1.5 rounded-xl text-xs font-semibold transition">Tambang</button>
+              <button type="button" data-cat="Otomotif & Telko" class="cat-chip px-3 py-1.5 rounded-xl text-xs font-semibold transition">Telko & Otomotif</button>
+              <button type="button" data-cat="Barito Group" class="cat-chip px-3 py-1.5 rounded-xl text-xs font-semibold transition">Barito Group</button>
+              <button type="button" data-cat="Watchlist" class="cat-chip px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1"><i data-lucide="star" class="w-3 h-3"></i> Watchlist</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="text-[11px] uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-subtle)]">
+                  <th class="py-2.5 pr-3">Emiten</th>
+                  <th class="py-2.5 px-3 text-right cursor-pointer hover:text-[var(--text-primary)] sort-btn" data-sort="price">Harga ↕</th>
+                  <th class="py-2.5 px-3 text-right cursor-pointer hover:text-[var(--text-primary)] sort-btn" data-sort="changePct">Perubahan ↕</th>
+                  <th class="py-2.5 px-3 text-right hidden sm:table-cell">Volume</th>
+                  <th class="py-2.5 px-3 text-right hidden md:table-cell">Sektor</th>
+                  <th class="py-2.5 pl-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="stocksTableBody" class="divide-y divide-[var(--border-subtle)] tnum"></tbody>
+            </table>
+          </div>
+          <p class="text-[11px] text-[var(--text-muted)] mt-3">Klik baris emiten untuk melihat grafik detail, rasio valuasi, dan rangkuman broker.</p>
+        </div>
+      </section>
+
+      <!-- VIEW: ALL BROKERS IDX -->
+      <section id="view-brokers" class="app-view hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="lg:col-span-2 surface-card rounded-3xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-lg font-bold">Arus Dana Broker (Net Buy vs Net Sell)</h2>
+                <p class="text-xs text-[var(--text-muted)]">Visualisasi distribusi akumulasi & distribusi sekuritas di IDX (simulasi Miliar Rp)</p>
+              </div>
+              <select id="brokerStockFilter" class="px-3 py-1.5 rounded-xl surface-muted text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                <option value="ALL">Seluruh Pasar (IHSG)</option>
+              </select>
+            </div>
+            <div class="relative h-72 w-full">
+              <canvas id="brokerNetChart"></canvas>
+            </div>
+          </div>
+
+          <div class="surface-card rounded-3xl p-5">
+            <h2 class="text-base font-bold mb-1">Ringkasan Klasifikasi Broker</h2>
+            <p class="text-xs text-[var(--text-muted)] mb-4">Total nilai transaksi harian simulasi berdasarkan tipe sekuritas</p>
+            <div class="space-y-3" id="brokerSummaryCards"></div>
+          </div>
+        </div>
+
+        <div class="surface-card rounded-3xl p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div class="relative flex-1 max-w-sm">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"></i>
+              <input id="brokerSearchInput" type="text" placeholder="Cari kode/nama broker (cth: YP, XL, AK, Mandiri)..." class="w-full pl-10 pr-4 py-2 rounded-xl surface-muted text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50" />
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5" id="brokerTypeChips">
+              <button type="button" data-btype="Semua" class="btype-chip px-3 py-1.5 rounded-xl text-xs font-semibold transition">Semua</button>
+              <button type="button" data-btype="Asing" class="btype-chip px-3 py-1.5 rounded-xl text-xs font-semibold transition">Asing / Institusi</button>
+              <button type="button" data-btype="Ritel Digital" class="btype-chip px-3 py-1.5 rounded-xl text-xs font-semibold transition">Ritel Digital</button>
+              <button type="button" data-btype="Lokal / BUMN" class="btype-chip px-3 py-1.5 rounded-xl text-xs font-semibold transition">Lokal / BUMN</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="text-[11px] uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-subtle)]">
+                  <th class="py-2.5 pr-3">Kode</th>
+                  <th class="py-2.5 px-3">Nama Perusahaan Sekuritas</th>
+                  <th class="py-2.5 px-3 hidden sm:table-cell">Kategori</th>
+                  <th class="py-2.5 px-3 text-right">Buy (M)</th>
+                  <th class="py-2.5 px-3 text-right">Sell (M)</th>
+                  <th class="py-2.5 pl-3 text-right">Net (M)</th>
+                </tr>
+              </thead>
+              <tbody id="brokerTableBody" class="divide-y divide-[var(--border-subtle)] tnum"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: ALERTS, SECURITY & THEME SETTINGS -->
+      <section id="view-settings" class="app-view hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Appearance, Language & Customization Card -->
+          <div class="surface-card rounded-3xl p-5 space-y-5">
+            <div>
+              <h2 class="text-base font-bold mb-1 flex items-center gap-2">
+                <i data-lucide="palette" class="w-4 h-4 text-[var(--accent-gold)]"></i> <span data-i18n="custTitle">Tema, Bahasa & Kustomisasi</span>
+              </h2>
+              <p class="text-xs text-[var(--text-muted)]" data-i18n="custSubtitle">Sesuaikan tampilan, bahasa, warna aksen, animasi, dan gaya grafik</p>
+            </div>
+
+            <!-- Theme -->
+            <div>
+              <div class="text-xs font-semibold mb-2" data-i18n="themeLabel">Mode Tema</div>
+              <div class="grid grid-cols-3 gap-2.5">
+                <button type="button" data-theme-choice="dark" class="theme-card p-3 rounded-2xl surface-muted border-2 transition text-center hover:border-amber-400/50">
+                  <i data-lucide="moon" class="w-5 h-5 mx-auto mb-1.5 text-indigo-400"></i>
+                  <div class="text-xs font-bold">Dark</div>
+                  <div class="text-[10px] text-[var(--text-muted)] mt-0.5" data-i18n="themeDarkSub">Elegan malam</div>
+                </button>
+                <button type="button" data-theme-choice="light" class="theme-card p-3 rounded-2xl surface-muted border-2 transition text-center hover:border-amber-400/50">
+                  <i data-lucide="sun" class="w-5 h-5 mx-auto mb-1.5 text-amber-500"></i>
+                  <div class="text-xs font-bold">Light</div>
+                  <div class="text-[10px] text-[var(--text-muted)] mt-0.5" data-i18n="themeLightSub">Cerah & bersih</div>
+                </button>
+                <button type="button" data-theme-choice="system" class="theme-card p-3 rounded-2xl surface-muted border-2 transition text-center hover:border-amber-400/50">
+                  <i data-lucide="monitor" class="w-5 h-5 mx-auto mb-1.5 text-emerald-500"></i>
+                  <div class="text-xs font-bold">Use System</div>
+                  <div class="text-[10px] text-[var(--text-muted)] mt-0.5" data-i18n="themeSysSub">Ikuti perangkat</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Language -->
+            <div>
+              <div class="text-xs font-semibold mb-2 flex items-center gap-1.5">
+                <i data-lucide="languages" class="w-3.5 h-3.5 text-sky-500"></i> <span data-i18n="langLabel">Bahasa Aplikasi</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-lang-choice="id" class="lang-card px-3 py-2 rounded-xl surface-muted border-2 text-xs font-bold transition">🇮🇩 Indonesia</button>
+                <button type="button" data-lang-choice="en" class="lang-card px-3 py-2 rounded-xl surface-muted border-2 text-xs font-bold transition">🇺🇸 English</button>
+                <button type="button" data-lang-choice="jv" class="lang-card px-3 py-2 rounded-xl surface-muted border-2 text-xs font-bold transition">✨ Basa Jawa</button>
+              </div>
+            </div>
+
+            <!-- Accent Color -->
+            <div>
+              <div class="text-xs font-semibold mb-2" data-i18n="accentLabel">Warna Aksen Utama</div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" data-accent-choice="gold" class="accent-btn flex items-center gap-2 px-3 py-1.5 rounded-xl surface-muted border-2 text-xs font-semibold transition">
+                  <span class="w-3.5 h-3.5 rounded-full bg-amber-400"></span> Emas
+                </button>
+                <button type="button" data-accent-choice="emerald" class="accent-btn flex items-center gap-2 px-3 py-1.5 rounded-xl surface-muted border-2 text-xs font-semibold transition">
+                  <span class="w-3.5 h-3.5 rounded-full bg-emerald-400"></span> Zamrud
+                </button>
+                <button type="button" data-accent-choice="sky" class="accent-btn flex items-center gap-2 px-3 py-1.5 rounded-xl surface-muted border-2 text-xs font-semibold transition">
+                  <span class="w-3.5 h-3.5 rounded-full bg-sky-400"></span> Biru
+                </button>
+                <button type="button" data-accent-choice="violet" class="accent-btn flex items-center gap-2 px-3 py-1.5 rounded-xl surface-muted border-2 text-xs font-semibold transition">
+                  <span class="w-3.5 h-3.5 rounded-full bg-violet-400"></span> Ungu
+                </button>
+                <button type="button" data-accent-choice="rose" class="accent-btn flex items-center gap-2 px-3 py-1.5 rounded-xl surface-muted border-2 text-xs font-semibold transition">
+                  <span class="w-3.5 h-3.5 rounded-full bg-rose-400"></span> Rose
+                </button>
+              </div>
+            </div>
+
+            <!-- Density, Currency & Feed Speed -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label class="block">
+                <span class="text-[11px] font-semibold text-[var(--text-muted)]" data-i18n="densityLabel">Ukuran Teks</span>
+                <select id="settingDensity" class="mt-1 w-full px-3 py-2 rounded-xl surface-muted text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                  <option value="compact">Kompak</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="comfortable">Lega</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="text-[11px] font-semibold text-[var(--text-muted)]" data-i18n="currencyLabel">Mata Uang</span>
+                <select id="settingCurrency" class="mt-1 w-full px-3 py-2 rounded-xl surface-muted text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                  <option value="IDR">IDR (Rp)</option>
+                  <option value="USD">USD ($)</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="text-[11px] font-semibold text-[var(--text-muted)]" data-i18n="speedLabel">Interval Live</span>
+                <select id="settingFeedSpeed" class="mt-1 w-full px-3 py-2 rounded-xl surface-muted text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                  <option value="1500">Cepat (1,5 dtk)</option>
+                  <option value="3000" selected>Normal (3 dtk)</option>
+                  <option value="6000">Santai (6 dtk)</option>
+                </select>
+              </label>
+            </div>
+
+            <!-- Visual & Chart Toggles -->
+            <div class="pt-4 border-t border-[var(--border-subtle)] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl surface-muted cursor-pointer">
+                <span class="font-medium" data-i18n="toggleTicker">Pita Harga Berjalan</span>
+                <input id="settingTickerToggle" type="checkbox" checked class="w-4 h-4 accent-emerald-500 cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl surface-muted cursor-pointer">
+                <span class="font-medium" data-i18n="toggleAnim">Animasi & Transisi</span>
+                <input id="settingAnimToggle" type="checkbox" checked class="w-4 h-4 accent-emerald-500 cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl surface-muted cursor-pointer">
+                <span class="font-medium" data-i18n="toggleFlash">Kilau Update Harga</span>
+                <input id="settingFlashToggle" type="checkbox" checked class="w-4 h-4 accent-emerald-500 cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl surface-muted cursor-pointer">
+                <span class="font-medium" data-i18n="toggleChartFill">Isi Area Grafik</span>
+                <input id="settingChartFillToggle" type="checkbox" checked class="w-4 h-4 accent-emerald-500 cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl surface-muted cursor-pointer sm:col-span-2">
+                <span class="font-medium" data-i18n="chartCurveLabel">Gaya Garis Grafik</span>
+                <select id="settingChartSmooth" class="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-semibold">
+                  <option value="0.35">Halus (Smooth)</option>
+                  <option value="0">Tajam (Linear)</option>
+                </select>
+              </label>
+            </div>
+
+            <!-- Security Block -->
+            <div class="pt-4 border-t border-[var(--border-subtle)] space-y-3">
+              <h3 class="text-sm font-bold flex items-center gap-2">
+                <i data-lucide="shield" class="w-4 h-4 text-emerald-500"></i> <span data-i18n="secTitle">Keamanan Biometrik & Face ID</span>
+              </h3>
+              <label class="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div class="text-xs font-semibold" data-i18n="secAutoLock">Kunci Otomatis Saat Membuka Aplikasi</div>
+                  <div class="text-[11px] text-[var(--text-muted)]" data-i18n="secAutoLockSub">Minta verifikasi Face ID / Sidik Jari / PIN saat pertama kali dibuka</div>
+                </div>
+                <input id="settingBioToggle" type="checkbox" checked class="w-5 h-5 accent-emerald-500 rounded cursor-pointer" />
+              </label>
+
+              <div class="flex flex-wrap items-end gap-2 pt-1">
+                <label class="flex-1 min-w-[140px]">
+                  <span class="text-[11px] text-[var(--text-muted)]" data-i18n="pinChangeLabel">Ubah PIN Keamanan (4 digit)</span>
+                  <input id="newPinInput" type="password" maxlength="4" inputmode="numeric" placeholder="5678" class="mt-1 w-full px-3 py-2 rounded-xl surface-muted text-sm font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-500/50" />
+                </label>
+                <button id="savePinBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition" data-i18n="savePinBtn">Simpan PIN</button>
+                <button id="testLockBtn" type="button" class="px-4 py-2 rounded-xl surface-muted hover:border-amber-500/40 text-xs font-semibold transition" data-i18n="testLockBtn">Uji Kunci</button>
+              </div>
+              <div class="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span id="bioCredStatus" class="text-[var(--text-muted)]">Memeriksa status WebAuthn…</span>
+                <button id="resetBioBtn" type="button" class="px-3 py-1.5 rounded-lg surface-muted hover:border-rose-500/40 hover:text-rose-400 font-semibold transition">Reset Kredensial WebAuthn</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Price Alert & Data Reset Card -->
+          <div class="surface-card rounded-3xl p-5 flex flex-col">
+            <h2 class="text-base font-bold mb-1 flex items-center gap-2">
+              <i data-lucide="bell-ring" class="w-4 h-4 text-emerald-500"></i> <span data-i18n="alertTitle">Pengingat Harga (Price Alert)</span>
+            </h2>
+            <p class="text-xs text-[var(--text-muted)] mb-4" data-i18n="alertSub">Dapatkan notifikasi di layar ketika harga live menyentuh target Anda</p>
+
+            <form id="alertForm" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+              <select id="alertAsset" class="px-3 py-2 rounded-xl surface-muted text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
+                <option value="ANTAM">Emas Antam</option>
+                <option value="IHSG">IHSG</option>
+                <option value="BBCA">BBCA</option>
+                <option value="BBRI">BBRI</option>
+                <option value="ANTM">ANTM</option>
+                <option value="BMRI">BMRI</option>
+                <option value="ASII">ASII</option>
+              </select>
+              <select id="alertCond" class="px-3 py-2 rounded-xl surface-muted text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
+                <option value="lte">≤ Di bawah</option>
+                <option value="gte">≥ Di atas</option>
+              </select>
+              <input id="alertTarget" type="number" step="any" required placeholder="Target harga" class="px-3 py-2 rounded-xl surface-muted text-xs font-bold tnum focus:outline-none focus:ring-2 focus:ring-emerald-500/50" />
+              <button type="submit" class="sm:col-span-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-xs transition flex items-center justify-center gap-1.5">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> <span data-i18n="addAlertBtn">Tambah Alert Harga</span>
+              </button>
+            </form>
+
+            <div id="alertList" class="space-y-2 flex-1"></div>
+
+            <div class="mt-5 pt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] text-[var(--text-muted)]" data-i18n="resetAllHint">Kembalikan semua tampilan & pengaturan ke awal</span>
+              <button id="openResetModalBtn" type="button" class="px-3.5 py-2 rounded-xl surface-muted border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 text-xs font-bold transition flex items-center gap-1.5">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> <span data-i18n="resetAllBtn">Reset Semua Pengaturan</span>
+              </button>
+            </div>
+
+            <div class="mt-4 pt-4 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] leading-relaxed">
+              <strong>Catatan Data:</strong> Angka awal bersumber dari data pasar Indonesia per 23 Desember 2026 (Emas Antam, Spot Dunia, IHSG, BBCA, ANTM, dan broker IDX). Pergerakan live setelahnya berjalan dalam mode simulasi lokal karena pratinjau tidak dapat terhubung langsung ke server privat IDX atau Logam Mulia.
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--bg-card)] backdrop-blur-xl px-2 py-1.5 flex justify-around">
+      <button type="button" data-tab="overview" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold transition">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Beranda
+      </button>
+      <button type="button" data-tab="gold" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold transition">
+        <i data-lucide="gem" class="w-4 h-4"></i> Emas
+      </button>
+      <button type="button" data-tab="stocks" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold transition">
+        <i data-lucide="candlestick-chart" class="w-4 h-4"></i> Saham
+      </button>
+      <button type="button" data-tab="brokers" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold transition">
+        <i data-lucide="building-2" class="w-4 h-4"></i> Broker
+      </button>
+      <button type="button" data-tab="settings" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold transition">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i> Menu
+      </button>
+    </nav>
+  </div>
+
+  <!-- STOCK DETAIL DRAWER -->
+  <div id="drawerBackdrop" class="drawer-backdrop closed fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm"></div>
+  <aside id="stockDrawer" class="drawer-panel closed fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-[var(--bg-elevated)] border-l border-[var(--border-subtle)] shadow-2xl flex flex-col">
+    <div class="p-5 border-b border-[var(--border-subtle)] flex items-center justify-between">
+      <div>
+        <div class="flex items-center gap-2">
+          <h3 id="drawerCode" class="text-xl font-extrabold tracking-tight">BBCA</h3>
+          <span id="drawerBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 tnum">-0,42%</span>
+        </div>
+        <p id="drawerName" class="text-xs text-[var(--text-muted)] mt-0.5">Bank Central Asia Tbk.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="drawerStarBtn" type="button" class="p-2 rounded-xl surface-muted hover:text-amber-400 transition" title="Simpan ke Watchlist">
+          <i data-lucide="star" class="w-4 h-4"></i>
+        </button>
+        <button id="drawerCloseBtn" type="button" class="p-2 rounded-xl surface-muted hover:text-rose-400 transition" title="Tutup">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-5 space-y-5">
+      <div>
+        <div class="text-[11px] text-[var(--text-muted)]">Harga Terakhir</div>
+        <div id="drawerPrice" class="text-3xl font-extrabold tnum">Rp 5.950</div>
+      </div>
+
+      <div class="relative h-56 w-full">
+        <canvas id="drawerChart"></canvas>
+      </div>
+
+      <div id="drawerMetrics" class="grid grid-cols-2 gap-3 text-xs"></div>
+
+      <div>
+        <h4 class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2.5">Top Broker Saham Ini (Simulasi)</h4>
+        <div id="drawerBrokers" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    /* =====================================================================
+       STATE & GROUNDED DATA (Acuan 23 Desember 2026)
+       ===================================================================== */
+    const STORAGE_KEY = 'aureusidx_state_v1';
+
+    function loadPrefs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    }
+    function savePrefs(patch) {
+      try {
+        const cur = loadPrefs();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cur, ...patch }));
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    const prefs = loadPrefs();
+
+    const state = {
+      theme: prefs.theme || 'dark',
+      lang: prefs.lang || 'id',
+      accent: prefs.accent || 'gold',
+      density: prefs.density || 'normal',
+      currency: prefs.currency || 'IDR',
+      feedSpeed: Number(prefs.feedSpeed) || 3000,
+      showTicker: prefs.showTicker !== undefined ? prefs.showTicker : true,
+      enableAnim: prefs.enableAnim !== undefined ? prefs.enableAnim : true,
+      enableFlash: prefs.enableFlash !== undefined ? prefs.enableFlash : true,
+      chartFill: prefs.chartFill !== undefined ? prefs.chartFill : true,
+      chartTension: prefs.chartTension !== undefined ? Number(prefs.chartTension) : 0.35,
+      activeTab: 'overview',
+      mainAsset: 'ihsg',
+      timeframe: '1B',
+      feedRunning: true,
+      bioEnabled: prefs.bioEnabled !== undefined ? prefs.bioEnabled : true,
+      bioMode: 'face',
+      pin: prefs.pin || '1234',
+      pinBuffer: '',
+      watchlist: Array.isArray(prefs.watchlist) ? prefs.watchlist : ['BBCA', 'BBRI', 'ANTM'],
+      stockCategory: 'Semua',
+      stockSearch: '',
+      stockSort: { key: 'price', dir: 'desc' },
+      brokerFilterStock: 'ALL',
+      brokerCategory: 'Semua',
+      brokerSearch: '',
+      alerts: Array.isArray(prefs.alerts) ? prefs.alerts : [
+        { id: 1, asset: 'ANTAM', cond: 'lte', target: 2400000, triggered: false },
+        { id: 2, asset: 'BBCA', cond: 'gte', target: 6000, triggered: false },
+      ],
+      selectedStockCode: null,
+    };
+
+    const market = {
+      antam: {
+        price: 2430000,
+        prev: 2438000,
+        buyback: 2149000,
+        prevBuyback: 2159000,
+        history1B: [
+          2310000, 2325000, 2340000, 2335000, 2360000, 2350000, 2380000,
+          2395000, 2410000, 2405000, 2420000, 2418000, 2432000, 2445000,
+          2452000, 2448000, 2460000, 2455000, 2440000, 2438000, 2430000
+        ],
+      },
+      spot: {
+        usdOz: 3602.56,
+        chgUsdOz: 12.33,
+        usdIdr: 18424.27,
+      },
+      ihsg: {
+        price: 5189.21,
+        open: 5197.61,
+        prev: 5186.45,
+        session1: 5222.36,
+        historyIntraday: [
+          5197.61, 5201.40, 5208.15, 5215.90, 5220.42, 5222.36, 5218.10,
+          5211.50, 5204.30, 5198.75, 5192.40, 5195.80, 5187.90, 5184.20,
+          5186.80, 5189.21
+        ],
+        history1B: [
+          5310, 5292, 5285, 5264, 5278, 5249, 5230, 5242, 5218, 5205,
+          5198, 5212, 5195, 5180, 5172, 5191, 5188, 5194, 5186.45, 5189.21
+        ],
+      },
+      goldFractions: [
+        { gram: 0.5, antamMult: 0.520, pegadaian: 1213000 },
+        { gram: 1, antamMult: 1.000, pegadaian: 2314000 },
+        { gram: 2, antamMult: 1.976, pegadaian: 4571000 },
+        { gram: 5, antamMult: 4.918, pegadaian: 11343000 },
+        { gram: 10, antamMult: 9.815, pegadaian: 22626000 },
+        { gram: 25, antamMult: 24.47, pegadaian: 56261000 },
+        { gram: 50, antamMult: 48.90, pegadaian: 112432000 },
+        { gram: 100, antamMult: 97.76, pegadaian: 224752000 },
+        { gram: 250, antamMult: 244.30, pegadaian: 560500000 },
+        { gram: 500, antamMult: 488.55, pegadaian: 1120999000 },
+        { gram: 1000, antamMult: 977.00, pegadaian: 2241996000 },
+      ],
+      stocks: [
+        {
+          code: 'BBCA', name: 'Bank Central Asia Tbk.', sector: 'Perbankan',
+          price: 5950, prev: 5975, open: 5950, high: 6050, low: 5950,
+          vol: '97,04 jt', mktCap: 'Rp 733,98 T', pe: '12,4x', div: '6,0%',
+          range52: '4.740 – 8.175',
+          history: [6125, 6075, 6050, 6100, 6025, 6000, 5950, 5975, 6025, 6000, 5975, 5950]
+        },
+        {
+          code: 'BBRI', name: 'Bank Rakyat Indonesia (Persero) Tbk.', sector: 'Perbankan',
+          price: 2990, prev: 2970, open: 2970, high: 3020, low: 2960,
+          vol: '143,87 jt', mktCap: 'Rp 445,63 T', pe: '7,6x', div: '7,8%',
+          range52: '2.710 – 4.680',
+          history: [3080, 3050, 3020, 3040, 3000, 2980, 2960, 2970, 2980, 2970, 2990]
+        },
+        {
+          code: 'BMRI', name: 'Bank Mandiri (Persero) Tbk.', sector: 'Perbankan',
+          price: 3950, prev: 3960, open: 3960, high: 4000, low: 3930,
+          vol: '47,11 jt', mktCap: 'Rp 368,67 T', pe: '7,1x', div: '7,2%',
+          range52: '3.510 – 5.825',
+          history: [4090, 4050, 4020, 4000, 3980, 3990, 3970, 3960, 3950, 3960, 3950]
+        },
+        {
+          code: 'BBNI', name: 'Bank Negara Indonesia (Persero) Tbk.', sector: 'Perbankan',
+          price: 3290, prev: 3290, open: 3280, high: 3320, low: 3260,
+          vol: '18,64 jt', mktCap: 'Rp 121,85 T', pe: '6,3x', div: '8,1%',
+          range52: '2.990 – 4.710',
+          history: [3380, 3360, 3340, 3320, 3310, 3290, 3280, 3300, 3290, 3290]
+        },
+        {
+          code: 'ANTM', name: 'Aneka Tambang (Persero) Tbk.', sector: 'Tambang',
+          price: 2530, prev: 2530, open: 2530, high: 2570, low: 2520,
+          vol: '21,82 jt', mktCap: 'Rp 60,80 T', pe: '6,0x', div: '8,3%',
+          range52: '2.330 – 4.970',
+          // Exact verified daily closes 23/11/2026 - 23/12/2026
+          history: [2670, 2670, 2620, 2640, 2720, 2730, 2780, 2740, 2800, 2770, 2800, 2760, 2760, 2740, 2710, 2620, 2600, 2550, 2530, 2580, 2550, 2530, 2530]
+        },
+        {
+          code: 'TLKM', name: 'Telkom Indonesia (Persero) Tbk.', sector: 'Otomotif & Telko',
+          price: 2190, prev: 2190, open: 2180, high: 2220, low: 2170,
+          vol: '18,35 jt', mktCap: 'Rp 213,97 T', pe: '9,4x', div: '7,4%',
+          range52: '2.040 – 3.120',
+          history: [2260, 2240, 2220, 2210, 2200, 2190, 2180, 2200, 2190, 2190]
+        },
+        {
+          code: 'ASII', name: 'Astra International Tbk.', sector: 'Otomotif & Telko',
+          price: 5650, prev: 5600, open: 5600, high: 5675, low: 5575,
+          vol: '35,39 jt', mktCap: 'Rp 228,74 T', pe: '6,9x', div: '7,5%',
+          range52: '4.680 – 6.200',
+          history: [5480, 5500, 5525, 5550, 5525, 5575, 5600, 5580, 5625, 5600, 5650]
+        },
+        {
+          code: 'PTRO', name: 'Petrosea Tbk.', sector: 'Tambang',
+          price: 2500, prev: 2350, open: 2360, high: 2530, low: 2340,
+          vol: '112,42 jt', mktCap: 'Rp 25,21 T', pe: '22,1x', div: '1,1%',
+          range52: '1.680 – 3.450',
+          history: [2150, 2190, 2240, 2290, 2270, 2320, 2350, 2410, 2460, 2500]
+        },
+        {
+          code: 'BUMI', name: 'Bumi Resources Tbk.', sector: 'Tambang',
+          price: 128, prev: 129, open: 129, high: 132, low: 127,
+          vol: '805,25 jt', mktCap: 'Rp 47,53 T', pe: '11,8x', div: '0,0%',
+          range52: '98 – 184',
+          history: [135, 134, 132, 130, 131, 130, 129, 130, 129, 128]
+        },
+        {
+          code: 'BREN', name: 'Barito Renewables Energy Tbk.', sector: 'Barito Group',
+          price: 2740, prev: 2920, open: 2900, high: 2930, low: 2720,
+          vol: '78,42 jt', mktCap: 'Rp 366,58 T', pe: '98,4x', div: '0,2%',
+          range52: '2.540 – 7.900',
+          history: [3210, 3150, 3080, 3040, 3010, 2970, 2940, 2920, 2830, 2740]
+        },
+        {
+          code: 'BRPT', name: 'Barito Pacific Tbk.', sector: 'Barito Group',
+          price: 665, prev: 700, open: 700, high: 705, low: 660,
+          vol: '439,67 jt', mktCap: 'Rp 62,34 T', pe: '44,2x', div: '0,4%',
+          range52: '615 – 1.120',
+          history: [760, 745, 735, 720, 715, 705, 700, 690, 680, 665]
+        },
+      ],
+      brokers: [
+        { code: 'AK', name: 'UBS Sekuritas Indonesia', type: 'Asing', buy: 642.5, sell: 498.1 },
+        { code: 'CC', name: 'Mandiri Sekuritas', type: 'Lokal / BUMN', buy: 584.2, sell: 462.8 },
+        { code: 'ZP', name: 'Maybank Sekuritas Indonesia', type: 'Asing', buy: 421.0, sell: 392.4 },
+        { code: 'YP', name: 'Mirae Asset Sekuritas Indonesia', type: 'Ritel Digital', buy: 398.6, sell: 415.2 },
+        { code: 'YU', name: 'CGS International Sekuritas', type: 'Asing', buy: 356.4, sell: 410.9 },
+        { code: 'BK', name: 'J.P. Morgan Sekuritas Indonesia', type: 'Asing', buy: 318.7, sell: 274.3 },
+        { code: 'XL', name: 'Stockbit Sekuritas Digital', type: 'Ritel Digital', buy: 294.8, sell: 268.5 },
+        { code: 'PD', name: 'Indo Premier Sekuritas', type: 'Ritel Digital', buy: 276.3, sell: 291.7 },
+        { code: 'RX', name: 'Macquarie Sekuritas Indonesia', type: 'Asing', buy: 192.4, sell: 245.6 },
+        { code: 'MG', name: 'Semesta Indovest Sekuritas', type: 'Lokal / BUMN', buy: 185.0, sell: 162.1 },
+        { code: 'XC', name: 'Ajaib Sekuritas Asia', type: 'Ritel Digital', buy: 164.2, sell: 171.8 },
+        { code: 'NI', name: 'BNI Sekuritas', type: 'Lokal / BUMN', buy: 148.5, sell: 129.4 },
+        { code: 'CP', name: 'KB Valbury Sekuritas', type: 'Asing', buy: 132.7, sell: 146.2 },
+        { code: 'AZ', name: 'Sucor Sekuritas', type: 'Lokal / BUMN', buy: 118.4, sell: 109.7 },
+        { code: 'OD', name: 'BRI Danareksa Sekuritas', type: 'Lokal / BUMN', buy: 112.9, sell: 98.3 },
+        { code: 'DH', name: 'Sinarmas Sekuritas', type: 'Lokal / BUMN', buy: 104.2, sell: 121.5 },
+      ],
+    };
+
+    /* =====================================================================
+       FORMATTING HELPERS
+       ===================================================================== */
+    function safeIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (e) { console.warn('Lucide icon render skipped:', e); }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeNum(n, fallback = 0) {
+      const v = Number(n);
+      return Number.isFinite(v) ? v : fallback;
+    }
+
+    const fmtRp = (n) => {
+      const val = safeNum(n);
+      if (state.currency === 'USD') {
+        const rate = safeNum(market.spot.usdIdr, 18424.27) || 18424.27;
+        return '$' + (val / rate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+      return 'Rp ' + Math.round(val).toLocaleString('id-ID');
+    };
+
+    const I18N = {
+      id: {
+        navOverview: 'Ringkasan', navGold: 'Emas Antam', navStocks: 'Saham & IHSG', navBrokers: 'Semua Broker', navSettings: 'Alert & Tema',
+        custTitle: 'Tema, Bahasa & Kustomisasi',
+        custSubtitle: 'Sesuaikan tampilan, bahasa, warna aksen, animasi, dan gaya grafik',
+        themeLabel: 'Mode Tema', themeDarkSub: 'Elegan malam', themeLightSub: 'Cerah & bersih', themeSysSub: 'Ikuti perangkat',
+        langLabel: 'Bahasa Aplikasi', accentLabel: 'Warna Aksen Utama', densityLabel: 'Ukuran Teks',
+        currencyLabel: 'Mata Uang', speedLabel: 'Interval Live',
+        toggleTicker: 'Pita Harga Berjalan', toggleAnim: 'Animasi & Transisi', toggleFlash: 'Kilau Update Harga', toggleChartFill: 'Isi Area Grafik',
+        chartCurveLabel: 'Gaya Garis Grafik',
+        secTitle: 'Keamanan Biometrik & Face ID', secAutoLock: 'Kunci Otomatis Saat Membuka Aplikasi',
+        secAutoLockSub: 'Minta verifikasi Face ID / Sidik Jari / PIN saat pertama kali dibuka',
+        pinChangeLabel: 'Ubah PIN Keamanan (4 digit)', savePinBtn: 'Simpan PIN', testLockBtn: 'Uji Kunci',
+        alertTitle: 'Pengingat Harga (Price Alert)', alertSub: 'Dapatkan notifikasi di layar ketika harga live menyentuh target Anda',
+        addAlertBtn: 'Tambah Alert Harga', resetAllHint: 'Kembalikan semua tampilan & pengaturan ke awal', resetAllBtn: 'Reset Semua Pengaturan',
+        lockTitle: 'Verifikasi Identitas', lockSub: 'Gunakan Face ID, Sidik Jari, atau PIN untuk membuka portofolio & harga live',
+      },
+      en: {
+        navOverview: 'Overview', navGold: 'Antam Gold', navStocks: 'Stocks & IDX', navBrokers: 'All Brokers', navSettings: 'Customize',
+        custTitle: 'Theme, Language & Customization',
+        custSubtitle: 'Personalize appearance, language, accent colors, animations, and chart style',
+        themeLabel: 'Theme Mode', themeDarkSub: 'Sleek night', themeLightSub: 'Clean & bright', themeSysSub: 'Follow device',
+        langLabel: 'App Language', accentLabel: 'Primary Accent Color', densityLabel: 'Text Scale',
+        currencyLabel: 'Currency', speedLabel: 'Live Interval',
+        toggleTicker: 'Running Ticker Tape', toggleAnim: 'Animations & Transitions', toggleFlash: 'Price Tick Flash', toggleChartFill: 'Chart Area Fill',
+        chartCurveLabel: 'Chart Line Style',
+        secTitle: 'Biometric & Face ID Security', secAutoLock: 'Auto-Lock on App Open',
+        secAutoLockSub: 'Require Face ID / Fingerprint / PIN verification when launching the app',
+        pinChangeLabel: 'Change Security PIN (4 digits)', savePinBtn: 'Save PIN', testLockBtn: 'Test Lock',
+        alertTitle: 'Price Alerts', alertSub: 'Get an on-screen toast notification when live prices hit your target',
+        addAlertBtn: 'Add Price Alert', resetAllHint: 'Restore all visuals & preferences back to defaults', resetAllBtn: 'Reset All Settings',
+        lockTitle: 'Identity Verification', lockSub: 'Use Face ID, Fingerprint, or PIN to unlock your live market dashboard',
+      },
+      jv: {
+        navOverview: 'Ringkesan', navGold: 'Emas Antam', navStocks: 'Saham & IHSG', navBrokers: 'Kabeh Broker', navSettings: 'Setelan',
+        custTitle: 'Tema, Basa & Kustomisasi',
+        custSubtitle: 'Atur tampilan, basa, warna aksen, animasi, lan gaya grafik miturut selera',
+        themeLabel: 'Mode Tema', themeDarkSub: 'Peteng elegan', themeLightSub: 'Padhang resik', themeSysSub: 'Nurut piranti',
+        langLabel: 'Basa Aplikasi', accentLabel: 'Warna Aksen Utama', densityLabel: 'Ukuran Teks',
+        currencyLabel: 'Mata Uang', speedLabel: 'Interval Live',
+        toggleTicker: 'Pita Rega Mlaku', toggleAnim: 'Animasi & Transisi', toggleFlash: 'Kilap Update Rega', toggleChartFill: 'Isi Area Grafik',
+        chartCurveLabel: 'Gaya Garis Grafik',
+        secTitle: 'Keamanan Biometrik & Face ID', secAutoLock: 'Kunci Otomatis Nalika Dibuka',
+        secAutoLockSub: 'Jaluk verifikasi Face ID / Sidik Jari / PIN saben aplikasi dibukak',
+        pinChangeLabel: 'Ganti PIN Keamanan (4 digit)', savePinBtn: 'Simpen PIN', testLockBtn: 'Coba Kunci',
+        alertTitle: 'Pengeling Rega (Price Alert)', alertSub: 'Entuk notifikasi nalika rega live nyentuh target sampeyan',
+        addAlertBtn: 'Tambah Alert Rega', resetAllHint: 'Balekake kabeh setelan menyang awal', resetAllBtn: 'Reset Kabeh Setelan',
+        lockTitle: 'Verifikasi Identitas', lockSub: 'Gunakake Face ID, Sidik Jari, utawa PIN kanggo mbukak aplikasi',
+      },
+    };
+
+    function applyCustomization() {
+      document.documentElement.setAttribute('data-accent', state.accent);
+      document.documentElement.setAttribute('data-density', state.density);
+      document.documentElement.classList.toggle('reduce-motion', !state.enableAnim);
+      const tickerBar = document.getElementById('tickerTapeBar');
+      if (tickerBar) tickerBar.classList.toggle('hidden', !state.showTicker);
+
+      document.querySelectorAll('.accent-btn').forEach((btn) => {
+        const active = btn.dataset.accentChoice === state.accent;
+        btn.classList.toggle('border-amber-500', active);
+        btn.classList.toggle('border-transparent', !active);
+      });
+      document.querySelectorAll('.lang-card').forEach((btn) => {
+        const active = btn.dataset.langChoice === state.lang;
+        btn.classList.toggle('border-amber-500', active);
+        btn.classList.toggle('border-transparent', !active);
+      });
+
+      const dSel = document.getElementById('settingDensity');
+      if (dSel) dSel.value = state.density;
+      const cSel = document.getElementById('settingCurrency');
+      if (cSel) cSel.value = state.currency;
+      const spSel = document.getElementById('settingFeedSpeed');
+      if (spSel) spSel.value = String(state.feedSpeed);
+      const tChk = document.getElementById('settingTickerToggle');
+      if (tChk) tChk.checked = state.showTicker;
+      const aChk = document.getElementById('settingAnimToggle');
+      if (aChk) aChk.checked = state.enableAnim;
+      const fChk = document.getElementById('settingFlashToggle');
+      if (fChk) fChk.checked = state.enableFlash;
+      const cfChk = document.getElementById('settingChartFillToggle');
+      if (cfChk) cfChk.checked = state.chartFill;
+      const csSel = document.getElementById('settingChartSmooth');
+      if (csSel) csSel.value = String(state.chartTension);
+      const lq = document.getElementById('langQuickLabel');
+      if (lq) lq.textContent = state.lang.toUpperCase();
+    }
+
+    function applyLanguage(lang, save = true) {
+      if (!I18N[lang]) lang = 'id';
+      state.lang = lang;
+      if (save) savePrefs({ lang });
+      const dict = I18N[lang];
+
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.dataset.i18n;
+        if (dict[key]) el.textContent = dict[key];
+      });
+
+      const navMap = {
+        overview: dict.navOverview, gold: dict.navGold, stocks: dict.navStocks,
+        brokers: dict.navBrokers, settings: dict.navSettings,
+      };
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const t = btn.dataset.tab;
+        if (!navMap[t]) return;
+        let lbl = btn.querySelector('.nav-label');
+        if (!lbl) {
+          lbl = document.createElement('span');
+          lbl.className = 'nav-label';
+          Array.from(btn.childNodes).forEach((node) => {
+            if (node.nodeType === 3) btn.removeChild(node);
+          });
+          btn.appendChild(lbl);
+        }
+        lbl.textContent = navMap[t];
+      });
+      const mobMap = {
+        overview: dict.navOverview.split(' ')[0],
+        gold: state.lang === 'en' ? 'Gold' : 'Emas',
+        stocks: state.lang === 'en' ? 'Stocks' : 'Saham',
+        brokers: 'Broker',
+        settings: state.lang === 'en' ? 'Menu' : state.lang === 'jv' ? 'Setelan' : 'Menu',
+      };
+      document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
+        const t = btn.dataset.tab;
+        if (!mobMap[t]) return;
+        let lbl = btn.querySelector('.nav-label');
+        if (!lbl) {
+          lbl = document.createElement('span');
+          lbl.className = 'nav-label';
+          Array.from(btn.childNodes).forEach((node) => {
+            if (node.nodeType === 3) btn.removeChild(node);
+          });
+          btn.appendChild(lbl);
+        }
+        lbl.textContent = mobMap[t];
+      });
+
+      const lt = document.querySelector('#lockCard h1');
+      if (lt) lt.textContent = dict.lockTitle;
+      const ls = document.getElementById('lockSubtitle');
+      if (ls) ls.textContent = dict.lockSub;
+
+      applyCustomization();
+      safeIcons();
+    }
+    const fmtNum = (n, d = 2) => Number(n).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const fmtPct = (n) => (n > 0 ? '+' : '') + fmtNum(n, 2) + '%';
+    const pctChange = (cur, prev) => (prev ? ((cur - prev) / prev) * 100 : 0);
+
+    function nowWibString() {
+      try {
+        return new Date().toLocaleTimeString('id-ID', {
+          timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit'
+        }) + ' WIB';
+      } catch {
+        return new Date().toTimeString().slice(0, 8) + ' WIB';
+      }
+    }
+
+    function showToast(title, body, tone = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        emerald: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-500',
+        rose: 'border-rose-500/40 bg-rose-500/15 text-rose-500',
+        amber: 'border-amber-500/40 bg-amber-500/15 text-amber-500',
+        info: 'border-sky-500/40 bg-sky-500/15 text-sky-400',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto surface-card rounded-2xl p-3.5 shadow-glass border ${colors[tone] || colors.info} view-enter`;
+      el.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-[var(--text-primary)]">${escapeHtml(title)}</div>
+            <div class="text-[11px] text-[var(--text-secondary)] mt-0.5">${escapeHtml(body)}</div>
+          </div>
+          <button type="button" class="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs" aria-label="Tutup">✕</button>
+        </div>
+      `;
+      el.querySelector('button').addEventListener('click', () => el.remove());
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 4200);
+    }
+
+    function flashEl(el, dir) {
+      if (!el || !dir || !state.enableFlash) return;
+      el.classList.remove('tick-up', 'tick-down');
+      void el.offsetWidth;
+      el.classList.add(dir > 0 ? 'tick-up' : 'tick-down');
+    }
+
+    /* =====================================================================
+       THEME MANAGER (DARK / LIGHT / USE SYSTEM)
+       ===================================================================== */
+    const systemDarkMQ = window.matchMedia('(prefers-color-scheme: dark)');
+
+    function effectiveIsDark() {
+      if (state.theme === 'dark') return true;
+      if (state.theme === 'light') return false;
+      return systemDarkMQ.matches;
+    }
+
+    function applyTheme(choice, save = true) {
+      state.theme = choice;
+      if (save) savePrefs({ theme: choice });
+
+      const isDark = effectiveIsDark();
+      document.documentElement.classList.toggle('dark', isDark);
+
+      const labelMap = { dark: 'Dark', light: 'Light', system: 'System' };
+      const iconMap = { dark: 'moon', light: 'sun', system: 'monitor' };
+      document.getElementById('themeBtnLabel').textContent = labelMap[choice];
+      const btnIcon = document.getElementById('themeBtnIcon');
+      btnIcon.setAttribute('data-lucide', iconMap[choice]);
+
+      document.querySelectorAll('.theme-option').forEach((btn) => {
+        const active = btn.dataset.themeChoice === choice;
+        btn.querySelector('.check-icon').classList.toggle('hidden', !active);
+        btn.classList.toggle('bg-[var(--bg-muted)]', active);
+      });
+
+      document.querySelectorAll('.theme-card').forEach((card) => {
+        const active = card.dataset.themeChoice === choice;
+        card.classList.toggle('border-amber-500', active);
+        card.classList.toggle('border-transparent', !active);
+      });
+
+      safeIcons();
+      refreshAllChartThemes();
+    }
+
+    if (systemDarkMQ && systemDarkMQ.addEventListener) systemDarkMQ.addEventListener('change', () => {
+      if (state.theme === 'system') applyTheme('system', false);
+    });
+
+    /* =====================================================================
+       BIOMETRIC / FACE ID LOCK SCREEN
+       ===================================================================== */
+    const WEBAUTHN_CRED_KEY = 'aureusidx_webauthn_cred_id';
+
+    function b64urlEncode(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let bin = '';
+      for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function b64urlDecode(str) {
+      const pad = '='.repeat((4 - (str.length % 4)) % 4);
+      const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/') + pad);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    function getSavedCredentialId() {
+      try { return localStorage.getItem(WEBAUTHN_CRED_KEY); } catch { return null; }
+    }
+
+    function saveCredentialId(id) {
+      try { localStorage.setItem(WEBAUTHN_CRED_KEY, id); } catch { /* ignore */ }
+    }
+
+    function clearCredentialId() {
+      try { localStorage.removeItem(WEBAUTHN_CRED_KEY); } catch { /* ignore */ }
+    }
+
+    function isWebAuthnAvailableContext() {
+      return Boolean(
+        window.isSecureContext &&
+        window.PublicKeyCredential &&
+        navigator.credentials &&
+        typeof navigator.credentials.create === 'function' &&
+        typeof navigator.credentials.get === 'function'
+      );
+    }
+
+    function switchLockToPin(reasonText) {
+      document.getElementById('biometricView').classList.add('hidden');
+      document.getElementById('pinView').classList.remove('hidden');
+      const errEl = document.getElementById('pinError');
+      errEl.textContent = reasonText || '';
+    }
+
+    function updateBioStatusBadge() {
+      const el = document.getElementById('bioCredStatus');
+      if (!el) return;
+      const hasCred = Boolean(getSavedCredentialId());
+      el.textContent = hasCred
+        ? 'Kredensial biometrik perangkat sudah terdaftar (WebAuthn aktif).'
+        : 'Belum ada kredensial WebAuthn terdaftar di perangkat ini.';
+    }
+
+    async function detectPlatformBiometric() {
+      const hint = document.getElementById('webauthnHint');
+      const label = document.getElementById('unlockBioLabel');
+      const methodLabel = state.bioMode === 'face' ? 'Face ID' : 'Sidik Jari';
+      const hasCred = Boolean(getSavedCredentialId());
+      label.textContent = hasCred ? `Verifikasi ${methodLabel}` : `Daftarkan & Pindai ${methodLabel}`;
+
+      if (!window.isSecureContext) {
+        hint.textContent = 'Halaman tidak berjalan di HTTPS. Gunakan PIN keamanan sebagai cadangan.';
+        return false;
+      }
+
+      try {
+        if (isWebAuthnAvailableContext() && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+          const ok = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+          if (ok) {
+            hint.textContent = hasCred
+              ? `Sensor ${methodLabel} perangkat siap (WebAuthn asli).`
+              : `Ketuk untuk mendaftarkan izin ${methodLabel} asli perangkat melalui WebAuthn.`;
+            return true;
+          }
+        }
+      } catch {
+        // ignore detection error
+      }
+      hint.textContent = 'Sensor biometrik WebAuthn tidak tersedia di lingkungan ini — gunakan PIN keamanan (default: 1234).';
+      return false;
+    }
+
+    function openLockScreen() {
+      state.pinBuffer = '';
+      updatePinDots();
+      document.getElementById('pinError').textContent = '';
+      document.getElementById('lockScreen').classList.remove('unlocked');
+      document.getElementById('biometricView').classList.remove('hidden');
+      document.getElementById('pinView').classList.add('hidden');
+      detectPlatformBiometric();
+    }
+
+    function animateUnlockComplete(methodText) {
+      const lock = document.getElementById('lockScreen');
+      const beam = document.getElementById('scanBeam');
+      const bioIcon = document.getElementById('bioIcon');
+      const btn = document.getElementById('unlockBioAction');
+
+      beam.classList.add('hidden');
+      bioIcon.setAttribute('data-lucide', 'check-circle-2');
+      safeIcons();
+      document.getElementById('unlockBioLabel').textContent = 'Berhasil!';
+
+      setTimeout(() => {
+        lock.classList.add('unlocked');
+        btn.disabled = false;
+        const mLabel = state.bioMode === 'face' ? 'Face ID' : 'Sidik Jari';
+        bioIcon.setAttribute('data-lucide', state.bioMode === 'face' ? 'scan-face' : 'fingerprint');
+        document.getElementById('unlockBioLabel').textContent =
+          getSavedCredentialId() ? `Verifikasi ${mLabel}` : `Daftarkan & Pindai ${mLabel}`;
+        safeIcons();
+        updateBioStatusBadge();
+        showToast('Akses Terverifikasi', `Berhasil membuka AureusIDX melalui ${methodText} (WebAuthn).`, 'emerald');
+      }, 380);
+    }
+
+    async function registerWebAuthnCredential() {
+      const challenge = new Uint8Array(32);
+      const userId = new Uint8Array(16);
+      crypto.getRandomValues(challenge);
+      crypto.getRandomValues(userId);
+
+      const credential = await navigator.credentials.create({
+        publicKey: {
+          challenge,
+          rp: { name: 'AureusIDX' },
+          user: {
+            id: userId,
+            name: 'pengguna@aureusidx.local',
+            displayName: 'Pengguna AureusIDX',
+          },
+          pubKeyCredParams: [
+            { type: 'public-key', alg: -7 },   // ES256
+            { type: 'public-key', alg: -257 }, // RS256
+          ],
+          authenticatorSelection: {
+            authenticatorAttachment: 'platform',
+            userVerification: 'required',
+            residentKey: 'preferred',
+          },
+          timeout: 60000,
+          attestation: 'none',
+        },
+      });
+
+      if (!credential || !credential.rawId) {
+        throw new Error('Kredensial biometrik tidak dikembalikan oleh perangkat.');
+      }
+      const credId = b64urlEncode(credential.rawId);
+      saveCredentialId(credId);
+      return credId;
+    }
+
+    async function authenticateWebAuthnCredential(savedCredId) {
+      const challenge = new Uint8Array(32);
+      crypto.getRandomValues(challenge);
+
+      const assertion = await navigator.credentials.get({
+        publicKey: {
+          challenge,
+          allowCredentials: [
+            {
+              id: b64urlDecode(savedCredId),
+              type: 'public-key',
+              transports: ['internal'],
+            },
+          ],
+          userVerification: 'required',
+          timeout: 60000,
+        },
+      });
+
+      if (!assertion) {
+        throw new Error('Verifikasi biometrik dibatalkan.');
+      }
+      return assertion;
+    }
+
+    async function triggerBiometricAuth(methodText) {
+      const hint = document.getElementById('webauthnHint');
+      const beam = document.getElementById('scanBeam');
+      const btn = document.getElementById('unlockBioAction');
+
+      if (!isWebAuthnAvailableContext()) {
+        const msg = !window.isSecureContext
+          ? 'HTTPS diperlukan untuk WebAuthn — beralih ke PIN keamanan.'
+          : 'WebAuthn tidak didukung di lingkungan ini — beralih ke PIN keamanan.';
+        hint.textContent = msg;
+        showToast('Fallback ke PIN', msg, 'amber');
+        switchLockToPin('Masukkan PIN (default: 1234)');
+        return;
+      }
+
+      btn.disabled = true;
+      beam.classList.remove('hidden');
+      const savedCredId = getSavedCredentialId();
+      document.getElementById('unlockBioLabel').textContent = savedCredId
+        ? `Meminta izin ${methodText}...`
+        : `Mendaftarkan ${methodText}...`;
+      hint.textContent = 'Ikuti dialog keamanan sistem operasi di perangkat Anda…';
+
+      try {
+        if (!savedCredId) {
+          await registerWebAuthnCredential();
+          animateUnlockComplete(methodText);
+        } else {
+          await authenticateWebAuthnCredential(savedCredId);
+          animateUnlockComplete(methodText);
+        }
+      } catch (err) {
+        beam.classList.add('hidden');
+        btn.disabled = false;
+        document.getElementById('unlockBioLabel').textContent = getSavedCredentialId()
+          ? `Verifikasi ${methodText}`
+          : `Daftarkan & Pindai ${methodText}`;
+
+        const errName = (err && err.name) || '';
+        if (errName === 'NotAllowedError') {
+          hint.textContent = 'Izin biometrik ditolak atau dibatalkan. Anda dapat mencoba lagi atau gunakan PIN.';
+          showToast('Verifikasi Dibatalkan', 'Biometrik tidak diizinkan. Gunakan PIN jika diperlukan.', 'rose');
+        } else if (errName === 'SecurityError' || errName === 'NotSupportedError' || errName === 'InvalidStateError') {
+          hint.textContent = 'WebAuthn diblokir di lingkungan non-HTTPS/terisolasi — beralih ke PIN.';
+          showToast('Fallback ke PIN', 'Perangkat/browser menolak WebAuthn di halaman ini.', 'amber');
+          switchLockToPin('Biometrik tidak tersedia di halaman ini. Masukkan PIN.');
+        } else {
+          hint.textContent = 'Gagal memverifikasi biometrik perangkat. Beralih ke PIN keamanan.';
+          showToast('Gagal WebAuthn', (err && err.message) ? err.message : 'Gunakan PIN sebagai cadangan.', 'rose');
+          switchLockToPin('Silakan masuk dengan PIN (default: 1234).');
+        }
+      }
+    }
+
+    function updatePinDots() {
+      document.querySelectorAll('.pin-dot').forEach((dot, idx) => {
+        const filled = idx < state.pinBuffer.length;
+        dot.classList.toggle('bg-emerald-400', filled);
+        dot.classList.toggle('border-emerald-400', filled);
+        dot.classList.toggle('scale-110', filled);
+      });
+    }
+
+    function handlePinDigit(d) {
+      if (state.pinBuffer.length >= 4) return;
+      state.pinBuffer += d;
+      document.getElementById('pinError').textContent = '';
+      updatePinDots();
+      if (state.pinBuffer.length === 4) {
+        if (state.pinBuffer === state.pin) {
+          setTimeout(() => {
+            document.getElementById('lockScreen').classList.add('unlocked');
+            state.pinBuffer = '';
+            updatePinDots();
+            showToast('Akses Terverifikasi', 'PIN keamanan benar. Selamat datang di AureusIDX.', 'emerald');
+          }, 180);
+        } else {
+          const card = document.getElementById('lockCard');
+          card.classList.remove('shake');
+          void card.offsetWidth;
+          card.classList.add('shake');
+          document.getElementById('pinError').textContent = 'PIN salah. Coba lagi (default: 1234).';
+          setTimeout(() => {
+            state.pinBuffer = '';
+            updatePinDots();
+          }, 350);
+        }
+      }
+    }
+
+    /* =====================================================================
+       CHARTS (Chart.js)
+       ===================================================================== */
+    let charts = {
+      mainOverview: null,
+      goldDetail: null,
+      ihsgIntraday: null,
+      brokerNet: null,
+      drawer: null,
+    };
+
+    function getChartPalette() {
+      const dark = effectiveIsDark();
+      return {
+        grid: dark ? 'rgba(148,163,184,0.1)' : 'rgba(15,23,42,0.07)',
+        tick: dark ? '#94a3b8' : '#64748b',
+        tooltipBg: dark ? '#0f172a' : '#ffffff',
+        tooltipText: dark ? '#f1f5f9' : '#0f172a',
+        tooltipBorder: dark ? 'rgba(148,163,184,0.2)' : 'rgba(15,23,42,0.12)',
+      };
+    }
+
+    function baseChartOptions(yCallback) {
+      const p = getChartPalette();
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            display: false,
+            labels: { color: p.tick, font: { size: 11, weight: '600' } },
+          },
+          tooltip: {
+            backgroundColor: p.tooltipBg,
+            titleColor: p.tooltipText,
+            bodyColor: p.tooltipText,
+            borderColor: p.tooltipBorder,
+            borderWidth: 1,
+            padding: 10,
+            cornerRadius: 12,
+            displayColors: true,
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { color: p.tick, maxTicksLimit: 7, font: { size: 10 } },
+          },
+          y: {
+            grid: { color: p.grid },
+            ticks: {
+              color: p.tick,
+              font: { size: 10 },
+              callback: yCallback || ((v) => v.toLocaleString('id-ID')),
+            },
+          },
+        },
+      };
+    }
+
+    function buildLabels(count, tf) {
+      if (tf === '1H') {
+        const arr = [];
+        for (let i = 0; i < count; i++) {
+          const mins = 540 + Math.round((i / Math.max(1, count - 1)) * 420);
+          const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+          const mm = String(mins % 60).padStart(2, '0');
+          arr.push(`${hh}:${mm}`);
+        }
+        return arr;
+      }
+      if (tf === '1M') {
+        return Array.from({ length: count }, (_, i) => `H-${count - 1 - i}`).map((v, i, a) => i === a.length - 1 ? 'Hari ini' : v);
+      }
+      return Array.from({ length: count }, (_, i) => {
+        const d = new Date(2026, 11, 23 - (count - 1 - i));
+        return `${d.getDate()}/${d.getMonth() + 1}`;
+      });
+    }
+
+    function sliceForTimeframe(series, tf) {
+      if (tf === '1H') return series.slice(-10);
+      if (tf === '1M') return series.slice(-7);
+      if (tf === '1B') return series;
+      // 3B: gentle extrapolated context from baseline trend for visual continuity
+      const first = series[0];
+      const prefix = Array.from({ length: 8 }, (_, i) => Math.round(first * (0.985 + i * 0.002) * 100) / 100);
+      return [...prefix, ...series];
+    }
+
+    function renderMainOverviewChart() {
+      if (typeof Chart === 'undefined') return;
+      const canvas = document.getElementById('mainOverviewChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let rawSeries = market.ihsg.history1B;
+      let color = '#10B981';
+      let label = 'IHSG';
+      let yFmt = (v) => v.toLocaleString('id-ID');
+
+      if (state.mainAsset === 'antam') {
+        rawSeries = market.antam.history1B;
+        color = '#D9A426';
+        label = 'Emas Antam (Rp/gr)';
+        yFmt = (v) => (v / 1000000).toFixed(2) + 'jt';
+      } else if (state.mainAsset === 'antm') {
+        const antm = market.stocks.find((s) => s.code === 'ANTM');
+        rawSeries = antm.history;
+        color = '#38BDF8';
+        label = 'Saham ANTM (Rp)';
+        yFmt = (v) => 'Rp ' + v.toLocaleString('id-ID');
+      }
+
+      const data = state.mainAsset === 'ihsg' && state.timeframe === '1H'
+        ? market.ihsg.historyIntraday
+        : sliceForTimeframe(rawSeries, state.timeframe);
+      const labels = buildLabels(data.length, state.timeframe);
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 280);
+      grad.addColorStop(0, color + '40');
+      grad.addColorStop(1, color + '02');
+
+      if (charts.mainOverview) charts.mainOverview.destroy();
+      charts.mainOverview = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label,
+            data,
+            borderColor: color,
+            backgroundColor: grad,
+            borderWidth: 2.5,
+            fill: state.chartFill,
+            tension: state.chartTension,
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: color,
+          }],
+        },
+        options: baseChartOptions(yFmt),
+      });
+    }
+
+    function renderGoldDetailChart() {
+      if (typeof Chart === 'undefined') return;
+      const canvas = document.getElementById('goldDetailChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const sell = market.antam.history1B;
+      const spread = market.antam.price - market.antam.buyback;
+      const buyback = sell.map((v) => Math.max(0, Math.round(v - spread)));
+      const labels = buildLabels(sell.length, '1B');
+
+      const opts = baseChartOptions((v) => (v / 1000000).toFixed(2) + 'jt');
+      opts.plugins.legend.display = true;
+
+      if (charts.goldDetail) charts.goldDetail.destroy();
+      charts.goldDetail = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Harga Jual Antam',
+              data: sell,
+              borderColor: '#D9A426',
+              backgroundColor: 'rgba(217,164,38,0.14)',
+              borderWidth: 2.5,
+              fill: true,
+              tension: 0.35,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+            },
+            {
+              label: 'Harga Buyback',
+              data: buyback,
+              borderColor: '#10B981',
+              borderDash: [6, 4],
+              borderWidth: 2,
+              fill: false,
+              tension: 0.35,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+            },
+          ],
+        },
+        options: opts,
+      });
+    }
+
+    function renderIhsgIntradayChart() {
+      if (typeof Chart === 'undefined') return;
+      const canvas = document.getElementById('ihsgIntradayChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const data = market.ihsg.historyIntraday;
+      const labels = buildLabels(data.length, '1H');
+      const grad = ctx.createLinearGradient(0, 0, 0, 220);
+      grad.addColorStop(0, 'rgba(16,185,129,0.28)');
+      grad.addColorStop(1, 'rgba(16,185,129,0.01)');
+
+      if (charts.ihsgIntraday) charts.ihsgIntraday.destroy();
+      charts.ihsgIntraday = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'IHSG Intraday',
+            data,
+            borderColor: '#10B981',
+            backgroundColor: grad,
+            borderWidth: 2.5,
+            fill: state.chartFill,
+            tension: state.chartTension,
+            pointRadius: 0,
+            pointHoverRadius: 5,
+          }],
+        },
+        options: baseChartOptions((v) => v.toLocaleString('id-ID')),
+      });
+    }
+
+    function getFilteredBrokers() {
+      const mult = state.brokerFilterStock === 'ALL' ? 1 : 0.14 + (state.brokerFilterStock.charCodeAt(0) % 5) * 0.03;
+      return market.brokers
+        .map((b, idx) => {
+          const shift = state.brokerFilterStock === 'ALL' ? 0 : ((idx + state.brokerFilterStock.charCodeAt(1)) % 7 - 3) * 18;
+          const buy = Math.max(8, Number((b.buy * mult + Math.max(0, shift * 0.3)).toFixed(1)));
+          const sell = Math.max(6, Number((b.sell * mult + Math.max(0, -shift * 0.3)).toFixed(1)));
+          return { ...b, buy, sell, net: Number((buy - sell).toFixed(1)) };
+        })
+        .filter((b) => state.brokerCategory === 'Semua' || b.type === state.brokerCategory)
+        .filter((b) => {
+          const q = state.brokerSearch.trim().toLowerCase();
+          return !q || b.code.toLowerCase().includes(q) || b.name.toLowerCase().includes(q);
+        });
+    }
+
+    function renderBrokerNetChart() {
+      if (typeof Chart === 'undefined') return;
+      const canvas = document.getElementById('brokerNetChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const list = getFilteredBrokers().sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 10);
+      const p = getChartPalette();
+
+      if (charts.brokerNet) charts.brokerNet.destroy();
+      charts.brokerNet = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: list.map((b) => b.code),
+          datasets: [{
+            label: 'Net Value (Miliar Rp)',
+            data: list.map((b) => b.net),
+            backgroundColor: list.map((b) => (b.net >= 0 ? 'rgba(16,185,129,0.78)' : 'rgba(244,63,94,0.78)')),
+            borderRadius: 6,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: 'y',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: p.tooltipBg,
+              titleColor: p.tooltipText,
+              bodyColor: p.tooltipText,
+              borderColor: p.tooltipBorder,
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => `${ctx.parsed.x >= 0 ? '+' : ''}Rp ${ctx.parsed.x.toLocaleString('id-ID')} M`,
+              },
+            },
+          },
+          scales: {
+            x: { grid: { color: p.grid }, ticks: { color: p.tick, font: { size: 10 } } },
+            y: { grid: { display: false }, ticks: { color: p.tick, font: { size: 11, weight: '700' } } },
+          },
+        },
+      });
+    }
+
+    function renderDrawerChart(stock) {
+      if (typeof Chart === 'undefined') return;
+      const canvas = document.getElementById('drawerChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const chg = pctChange(stock.price, stock.prev);
+      const color = chg >= 0 ? '#10B981' : '#F43F5E';
+      const grad = ctx.createLinearGradient(0, 0, 0, 200);
+      grad.addColorStop(0, color + '38');
+      grad.addColorStop(1, color + '02');
+
+      if (charts.drawer) charts.drawer.destroy();
+      charts.drawer = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: buildLabels(stock.history.length, '1B'),
+          datasets: [{
+            label: stock.code,
+            data: stock.history,
+            borderColor: color,
+            backgroundColor: grad,
+            borderWidth: 2.5,
+            fill: state.chartFill,
+            tension: state.chartTension,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+          }],
+        },
+        options: baseChartOptions((v) => 'Rp ' + v.toLocaleString('id-ID')),
+      });
+    }
+
+    function refreshAllChartThemes() {
+      if (state.activeTab === 'overview') renderMainOverviewChart();
+      if (state.activeTab === 'gold') renderGoldDetailChart();
+      if (state.activeTab === 'stocks') renderIhsgIntradayChart();
+      if (state.activeTab === 'brokers') renderBrokerNetChart();
+      if (state.selectedStockCode) {
+        const s = market.stocks.find((x) => x.code === state.selectedStockCode);
+        if (s) renderDrawerChart(s);
+      }
+    }
+
+    /* =====================================================================
+       UI RENDERERS
+       ===================================================================== */
+    function renderTickerTape() {
+      const items = [
+        { label: 'ANTAM 1g', val: fmtRp(market.antam.price), pct: pctChange(market.antam.price, market.antam.prev) },
+        { label: 'IHSG', val: fmtNum(market.ihsg.price), pct: pctChange(market.ihsg.price, market.ihsg.prev) },
+        { label: 'SPOT GOLD', val: `$${fmtNum(market.spot.usdOz)}`, pct: (market.spot.chgUsdOz / market.spot.usdOz) * 100 },
+        ...market.stocks.slice(0, 7).map((s) => ({
+          label: s.code, val: fmtRp(s.price), pct: pctChange(s.price, s.prev)
+        })),
+      ];
+      const html = items.map((it) => {
+        const up = it.pct >= 0;
+        return `<span class="inline-flex items-center gap-2 px-4 border-r border-[var(--border-subtle)] whitespace-nowrap">
+          <span class="font-bold text-[var(--text-primary)]">${it.label}</span>
+          <span class="text-[var(--text-secondary)]">${it.val}</span>
+          <span class="font-semibold ${up ? 'text-emerald-500' : 'text-rose-500'}">${fmtPct(it.pct)}</span>
+        </span>`;
+      }).join('');
+      document.getElementById('tickerTrack').innerHTML = html + html;
+    }
+
+    function renderKPIs(flashMap = {}) {
+      const antamPct = pctChange(market.antam.price, market.antam.prev);
+      const spread = market.antam.price - market.antam.buyback;
+      const spreadPct = (spread / market.antam.price) * 100;
+      const ihsgPct = pctChange(market.ihsg.price, market.ihsg.prev);
+
+      const elAntam = document.getElementById('kpiAntamPrice');
+      elAntam.textContent = fmtRp(market.antam.price);
+      flashEl(elAntam, flashMap.antam);
+
+      const antamBadge = document.getElementById('kpiAntamBadge');
+      antamBadge.textContent = fmtPct(antamPct);
+      antamBadge.className = `text-[11px] font-semibold px-2 py-0.5 rounded-full tnum ${antamPct >= 0 ? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-500 dark:text-rose-400'}`;
+
+      document.getElementById('kpiBuybackPrice').textContent = fmtRp(market.antam.buyback);
+      document.getElementById('kpiSpreadRp').textContent = fmtRp(spread);
+      document.getElementById('kpiSpreadBadge').textContent = `Spread ${fmtNum(spreadPct, 1)}%`;
+
+      const elIhsg = document.getElementById('kpiIhsgPrice');
+      elIhsg.textContent = fmtNum(market.ihsg.price);
+      flashEl(elIhsg, flashMap.ihsg);
+
+      const ihsgBadge = document.getElementById('kpiIhsgBadge');
+      ihsgBadge.textContent = fmtPct(ihsgPct);
+      ihsgBadge.className = `text-[11px] font-semibold px-2 py-0.5 rounded-full tnum ${ihsgPct >= 0 ? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-500 dark:text-rose-400'}`;
+
+      document.getElementById('kpiSpotPrice').innerHTML = `$${fmtNum(market.spot.usdOz)}<span class="text-xs font-medium text-[var(--text-muted)]">/oz</span>`;
+      document.getElementById('kpiUsdIdr').textContent = fmtRp(market.spot.usdIdr);
+
+      // Gold tab hero
+      document.getElementById('goldHeroSell').textContent = fmtRp(market.antam.price);
+      document.getElementById('goldHeroBuyback').textContent = `Buyback: ${fmtRp(market.antam.buyback)}`;
+
+      // Stocks tab IHSG hero
+      document.getElementById('stocksIhsgVal').textContent = fmtNum(market.ihsg.price);
+      const sBadge = document.getElementById('stocksIhsgBadge');
+      sBadge.textContent = fmtPct(ihsgPct);
+      sBadge.className = `text-xs font-bold px-2.5 py-0.5 rounded-full tnum ${ihsgPct >= 0 ? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-500 dark:text-rose-400'}`;
+
+      document.getElementById('lastUpdatedText').textContent = nowWibString();
+    }
+
+    function renderOverviewMovers() {
+      const top = [...market.stocks].sort((a, b) => Math.abs(pctChange(b.price, b.prev)) - Math.abs(pctChange(a.price, a.prev))).slice(0, 6);
+      document.getElementById('overviewMoversList').innerHTML = top.map((s) => {
+        const pct = pctChange(s.price, s.prev);
+        const up = pct >= 0;
+        return `<button type="button" data-open-stock="${s.code}" class="w-full flex items-center justify-between p-2.5 rounded-2xl surface-muted hover:border-amber-500/40 transition text-left">
+          <div>
+            <div class="text-sm font-bold">${s.code}</div>
+            <div class="text-[11px] text-[var(--text-muted)] truncate max-w-[140px]">${s.sector}</div>
+          </div>
+          <div class="text-right tnum">
+            <div class="text-sm font-bold">${fmtRp(s.price)}</div>
+            <div class="text-[11px] font-semibold ${up ? 'text-emerald-500' : 'text-rose-500'}">${fmtPct(pct)}</div>
+          </div>
+        </button>`;
+      }).join('');
+    }
+
+    function renderOverviewBrokerSnap() {
+      const withNet = market.brokers.map((b) => ({ ...b, net: b.buy - b.sell }));
+      const topBuy = [...withNet].sort((a, b) => b.net - a.net).slice(0, 3);
+      const topSell = [...withNet].sort((a, b) => a.net - b.net).slice(0, 3);
+
+      document.getElementById('overviewBrokerSnap').innerHTML = `
+        <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
+          <div class="text-[11px] font-bold text-emerald-500 mb-2">TOP NET BUY</div>
+          <div class="space-y-1.5 tnum">
+            ${topBuy.map((b) => `<div class="flex justify-between"><span class="font-bold">${b.code}</span><span class="text-emerald-500 font-semibold">+${fmtNum(b.net, 1)}M</span></div>`).join('')}
+          </div>
+        </div>
+        <div class="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20">
+          <div class="text-[11px] font-bold text-rose-500 mb-2">TOP NET SELL</div>
+          <div class="space-y-1.5 tnum">
+            ${topSell.map((b) => `<div class="flex justify-between"><span class="font-bold">${b.code}</span><span class="text-rose-500 font-semibold">${fmtNum(b.net, 1)}M</span></div>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGoldTable() {
+      const base = market.antam.price;
+      const bb = market.antam.buyback;
+      document.getElementById('goldTableBody').innerHTML = market.goldFractions.map((f) => {
+        const estAntam = Math.round(base * f.antamMult);
+        const estBB = Math.round(bb * f.gram);
+        const perGr = Math.round(estAntam / f.gram);
+        return `<tr class="hover:bg-[var(--bg-muted)]/60 transition">
+          <td class="py-3 pr-4 font-bold">${f.gram.toLocaleString('id-ID')} gr</td>
+          <td class="py-3 px-4 text-right font-semibold text-[var(--accent-gold)]">${fmtRp(estAntam)}</td>
+          <td class="py-3 px-4 text-right text-[var(--text-secondary)]">${fmtRp(f.pegadaian)}</td>
+          <td class="py-3 px-4 text-right text-emerald-500 font-medium">${fmtRp(estBB)}</td>
+          <td class="py-3 pl-4 text-right text-[var(--text-muted)]">${fmtRp(perGr)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function updateGoldCalculators() {
+      // Quick overview calc
+      const qg = Math.max(0, parseFloat(document.getElementById('quickGoldGrams').value) || 0);
+      const qEntry = Math.max(0, parseFloat(document.getElementById('quickGoldBuyPrice').value) || 0);
+      const qVal = qg * market.antam.buyback;
+      const qProfit = qVal - qg * qEntry;
+      document.getElementById('quickGoldOutValue').textContent = fmtRp(qVal);
+      const qEl = document.getElementById('quickGoldOutProfit');
+      qEl.textContent = `${qProfit >= 0 ? '+' : ''}${fmtRp(qProfit)}`;
+      qEl.className = `text-base font-extrabold tnum mt-0.5 ${qProfit >= 0 ? 'text-emerald-500' : 'text-rose-500'}`;
+
+      // Full gold tab calc
+      const wg = Math.max(0, parseFloat(document.getElementById('calcGoldWeight').value) || 0);
+      const entry = Math.max(0, parseFloat(document.getElementById('calcGoldEntry').value) || 0);
+      const modal = wg * entry;
+      const now = wg * market.antam.buyback;
+      const diff = now - modal;
+      const pct = modal > 0 ? (diff / modal) * 100 : 0;
+      document.getElementById('calcGoldModal').textContent = fmtRp(modal);
+      document.getElementById('calcGoldNow').textContent = fmtRp(now);
+      const plEl = document.getElementById('calcGoldPL');
+      plEl.textContent = `${diff >= 0 ? '+' : ''}${fmtRp(diff)} (${fmtPct(pct)})`;
+      plEl.className = `font-extrabold tnum ${diff >= 0 ? 'text-emerald-500' : 'text-rose-500'}`;
+    }
+
+    function renderStocksTable() {
+      const q = state.stockSearch.trim().toLowerCase();
+      let list = market.stocks.filter((s) => {
+        if (state.stockCategory === 'Watchlist') return state.watchlist.includes(s.code);
+        if (state.stockCategory !== 'Semua' && s.sector !== state.stockCategory) return false;
+        return true;
+      }).filter((s) => !q || s.code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
+
+      list.sort((a, b) => {
+        const av = state.stockSort.key === 'price' ? a.price : pctChange(a.price, a.prev);
+        const bv = state.stockSort.key === 'price' ? b.price : pctChange(b.price, b.prev);
+        return state.stockSort.dir === 'asc' ? av - bv : bv - av;
+      });
+
+      if (!list.length) {
+        document.getElementById('stocksTableBody').innerHTML =
+          `<tr><td colspan="6" class="py-8 text-center text-xs text-[var(--text-muted)]">Tidak ada emiten yang cocok dengan filter saat ini.</td></tr>`;
+        return;
+      }
+
+      document.getElementById('stocksTableBody').innerHTML = list.map((s) => {
+        const pct = pctChange(s.price, s.prev);
+        const up = pct >= 0;
+        const starred = state.watchlist.includes(s.code);
+        return `<tr data-open-stock="${s.code}" class="hover:bg-[var(--bg-muted)]/60 cursor-pointer transition">
+          <td class="py-3 pr-3">
+            <div class="font-bold text-[var(--text-primary)]">${s.code}</div>
+            <div class="text-[11px] text-[var(--text-muted)] truncate max-w-[180px]">${s.name}</div>
+          </td>
+          <td class="py-3 px-3 text-right font-bold">${fmtRp(s.price)}</td>
+          <td class="py-3 px-3 text-right">
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${up ? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-500 dark:text-rose-400'}">${fmtPct(pct)}</span>
+          </td>
+          <td class="py-3 px-3 text-right text-[var(--text-secondary)] hidden sm:table-cell">${s.vol}</td>
+          <td class="py-3 px-3 text-right text-[var(--text-muted)] hidden md:table-cell text-xs">${s.sector}</td>
+          <td class="py-3 pl-3 text-right">
+            <button type="button" data-toggle-star="${s.code}" class="p-1.5 rounded-lg hover:bg-[var(--bg-muted)] transition ${starred ? 'text-amber-400' : 'text-[var(--text-muted)]'}" title="Watchlist">
+              <i data-lucide="star" class="w-4 h-4 ${starred ? 'fill-amber-400' : ''}"></i>
+            </button>
+          </td>
+        </tr>`;
+      }).join('');
+      safeIcons();
+    }
+
+    function renderBrokersView() {
+      const list = getFilteredBrokers().sort((a, b) => (b.buy + b.sell) - (a.buy + a.sell));
+      document.getElementById('brokerTableBody').innerHTML = list.map((b) => {
+        const up = b.net >= 0;
+        const badgeColor = b.type === 'Asing'
+          ? 'bg-sky-500/15 text-sky-500'
+          : b.type === 'Ritel Digital'
+            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+            : 'bg-emerald-500/15 text-emerald-500';
+        return `<tr class="hover:bg-[var(--bg-muted)]/60 transition">
+          <td class="py-3 pr-3"><span class="inline-flex items-center justify-center w-9 h-7 rounded-lg surface-muted font-extrabold text-xs">${b.code}</span></td>
+          <td class="py-3 px-3 font-medium">${b.name}</td>
+          <td class="py-3 px-3 hidden sm:table-cell"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeColor}">${b.type}</span></td>
+          <td class="py-3 px-3 text-right text-emerald-500 font-medium">${fmtNum(b.buy, 1)}</td>
+          <td class="py-3 px-3 text-right text-rose-500 font-medium">${fmtNum(b.sell, 1)}</td>
+          <td class="py-3 pl-3 text-right font-bold ${up ? 'text-emerald-500' : 'text-rose-500'}">${up ? '+' : ''}${fmtNum(b.net, 1)}</td>
+        </tr>`;
+      }).join('');
+
+      // Category summary
+      const groups = ['Asing', 'Ritel Digital', 'Lokal / BUMN'].map((type) => {
+        const sub = list.filter((x) => x.type === type);
+        const totalBuy = sub.reduce((a, b) => a + b.buy, 0);
+        const totalSell = sub.reduce((a, b) => a + b.sell, 0);
+        return { type, count: sub.length, net: totalBuy - totalSell, vol: totalBuy + totalSell };
+      });
+      document.getElementById('brokerSummaryCards').innerHTML = groups.map((g) => `
+        <div class="p-3.5 rounded-2xl surface-muted">
+          <div class="flex justify-between items-center mb-1">
+            <span class="text-xs font-bold">${g.type}</span>
+            <span class="text-[10px] text-[var(--text-muted)]">${g.count} broker</span>
+          </div>
+          <div class="flex justify-between text-xs tnum">
+            <span class="text-[var(--text-muted)]">Turnover: Rp ${fmtNum(g.vol, 0)} M</span>
+            <span class="font-bold ${g.net >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${g.net >= 0 ? '+' : ''}${fmtNum(g.net, 1)} M</span>
+          </div>
+        </div>
+      `).join('');
+
+      renderBrokerNetChart();
+    }
+
+    function renderAlerts() {
+      const container = document.getElementById('alertList');
+      if (!state.alerts.length) {
+        container.innerHTML = `<div class="p-4 rounded-2xl surface-muted text-center text-xs text-[var(--text-muted)]">Belum ada alert harga aktif. Tambahkan di form di atas.</div>`;
+        return;
+      }
+      container.innerHTML = state.alerts.map((a) => `
+        <div class="flex items-center justify-between p-3 rounded-2xl surface-muted text-xs">
+          <div>
+            <span class="font-extrabold">${a.asset}</span>
+            <span class="text-[var(--text-muted)] mx-1">${a.cond === 'lte' ? '≤' : '≥'}</span>
+            <span class="font-bold tnum">${a.asset === 'IHSG' ? fmtNum(a.target) : fmtRp(a.target)}</span>
+            ${a.triggered ? '<span class="ml-2 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 text-[10px] font-bold">TERCAPAI</span>' : ''}
+          </div>
+          <button type="button" data-del-alert="${a.id}" class="text-[var(--text-muted)] hover:text-rose-500 transition p-1" title="Hapus Alert">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join('');
+      safeIcons();
+    }
+
+    /* =====================================================================
+       STOCK DETAIL DRAWER
+       ===================================================================== */
+    function openStockDrawer(code) {
+      const s = market.stocks.find((x) => x.code === code);
+      if (!s) return;
+      state.selectedStockCode = code;
+
+      const pct = pctChange(s.price, s.prev);
+      const up = pct >= 0;
+      document.getElementById('drawerCode').textContent = s.code;
+      document.getElementById('drawerName').textContent = s.name;
+      document.getElementById('drawerPrice').textContent = fmtRp(s.price);
+
+      const badge = document.getElementById('drawerBadge');
+      badge.textContent = fmtPct(pct);
+      badge.className = `text-[11px] font-bold px-2 py-0.5 rounded-full tnum ${up ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}`;
+
+      const starred = state.watchlist.includes(code);
+      const starBtn = document.getElementById('drawerStarBtn');
+      starBtn.classList.toggle('text-amber-400', starred);
+
+      document.getElementById('drawerMetrics').innerHTML = [
+        ['Pembukaan', fmtRp(s.open)],
+        ['Rentang Harian', `${s.low.toLocaleString('id-ID')} – ${s.high.toLocaleString('id-ID')}`],
+        ['Kapitalisasi Pasar', s.mktCap],
+        ['Volume', s.vol],
+        ['Rasio P/E', s.pe],
+        ['Dividen Yield', s.div],
+        ['Rentang 52 Minggu', s.range52],
+        ['Sektor', s.sector],
+      ].map(([k, v]) => `
+        <div class="p-3 rounded-2xl surface-muted">
+          <div class="text-[10px] text-[var(--text-muted)]">${k}</div>
+          <div class="font-bold tnum mt-0.5">${v}</div>
+        </div>
+      `).join('');
+
+      const topBrokers = market.brokers.slice(0, 5).map((b, i) => {
+        const net = ((i % 2 === 0 ? 1 : -1) * (12 + (code.charCodeAt(0) + i * 7) % 35)).toFixed(1);
+        return `<div class="flex items-center justify-between p-2.5 rounded-xl surface-muted tnum">
+          <div><span class="font-extrabold mr-2">${b.code}</span><span class="text-[var(--text-muted)]">${b.name}</span></div>
+          <span class="font-bold ${Number(net) >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${Number(net) >= 0 ? '+' : ''}${net} M</span>
+        </div>`;
+      }).join('');
+      document.getElementById('drawerBrokers').innerHTML = topBrokers;
+
+      document.getElementById('drawerBackdrop').classList.remove('closed');
+      document.getElementById('stockDrawer').classList.remove('closed');
+      renderDrawerChart(s);
+      safeIcons();
+    }
+
+    function closeStockDrawer() {
+      state.selectedStockCode = null;
+      document.getElementById('drawerBackdrop').classList.add('closed');
+      document.getElementById('stockDrawer').classList.add('closed');
+    }
+
+    function toggleWatchlist(code) {
+      if (state.watchlist.includes(code)) {
+        state.watchlist = state.watchlist.filter((c) => c !== code);
+        showToast('Watchlist Diperbarui', `${code} dihapus dari watchlist.`, 'info');
+      } else {
+        state.watchlist.push(code);
+        showToast('Watchlist Diperbarui', `${code} ditambahkan ke watchlist.`, 'amber');
+      }
+      savePrefs({ watchlist: state.watchlist });
+      renderStocksTable();
+      if (state.selectedStockCode === code) {
+        document.getElementById('drawerStarBtn').classList.toggle('text-amber-400', state.watchlist.includes(code));
+      }
+    }
+
+    /* =====================================================================
+       NAVIGATION & FILTER STYLING
+       ===================================================================== */
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.app-view').forEach((sec) => {
+        const show = sec.id === `view-${tab}`;
+        sec.classList.toggle('hidden', !show);
+        if (show) {
+          sec.classList.remove('view-enter');
+          void sec.offsetWidth;
+          sec.classList.add('view-enter');
+        }
+      });
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('bg-[var(--bg-elevated)]', active);
+        btn.classList.toggle('text-[var(--text-primary)]', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-[var(--text-muted)]', !active);
+      });
+
+      document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('text-[var(--accent-gold)]', active);
+        btn.classList.toggle('text-[var(--text-muted)]', !active);
+      });
+
+      if (tab === 'overview') renderMainOverviewChart();
+      if (tab === 'gold') { renderGoldDetailChart(); renderGoldTable(); updateGoldCalculators(); }
+      if (tab === 'stocks') { renderIhsgIntradayChart(); renderStocksTable(); }
+      if (tab === 'brokers') renderBrokersView();
+      if (tab === 'settings') renderAlerts();
+    }
+
+    function updateActiveChipButtons() {
+      document.querySelectorAll('.main-asset-btn').forEach((b) => {
+        const a = b.dataset.mainAsset === state.mainAsset;
+        b.classList.toggle('bg-[var(--bg-elevated)]', a);
+        b.classList.toggle('text-[var(--text-primary)]', a);
+        b.classList.toggle('shadow-sm', a);
+        b.classList.toggle('text-[var(--text-muted)]', !a);
+      });
+      document.querySelectorAll('.tf-btn').forEach((b) => {
+        const a = b.dataset.tf === state.timeframe;
+        b.classList.toggle('bg-amber-500/20', a);
+        b.classList.toggle('text-amber-600', a);
+        b.classList.toggle('dark:text-amber-400', a);
+        b.classList.toggle('text-[var(--text-muted)]', !a);
+      });
+      document.querySelectorAll('.cat-chip').forEach((b) => {
+        const a = b.dataset.cat === state.stockCategory;
+        b.classList.toggle('bg-emerald-500/20', a);
+        b.classList.toggle('text-emerald-600', a);
+        b.classList.toggle('dark:text-emerald-400', a);
+        b.classList.toggle('surface-muted', !a);
+      });
+      document.querySelectorAll('.btype-chip').forEach((b) => {
+        const a = b.dataset.btype === state.brokerCategory;
+        b.classList.toggle('bg-amber-500/20', a);
+        b.classList.toggle('text-amber-600', a);
+        b.classList.toggle('dark:text-amber-400', a);
+        b.classList.toggle('surface-muted', !a);
+      });
+    }
+
+    /* =====================================================================
+       LIVE SIMULATION TICK ENGINE
+       ===================================================================== */
+    function checkPriceAlerts() {
+      const lookup = {
+        ANTAM: market.antam.price,
+        IHSG: market.ihsg.price,
+      };
+      market.stocks.forEach((s) => { lookup[s.code] = s.price; });
+
+      let changed = false;
+      state.alerts.forEach((a) => {
+        if (a.triggered) return;
+        const cur = lookup[a.asset];
+        if (cur === undefined) return;
+        const hit = a.cond === 'lte' ? cur <= a.target : cur >= a.target;
+        if (hit) {
+          a.triggered = true;
+          changed = true;
+          showToast(
+            `🔔 Target Tercapai: ${a.asset}`,
+            `Harga saat ini ${a.asset === 'IHSG' ? fmtNum(cur) : fmtRp(cur)} (${a.cond === 'lte' ? '≤' : '≥'} ${a.target.toLocaleString('id-ID')})`,
+            'amber'
+          );
+        }
+      });
+      if (changed) {
+        savePrefs({ alerts: state.alerts });
+        if (state.activeTab === 'settings') renderAlerts();
+      }
+    }
+
+    function simulateMarketTick() {
+      const flashMap = {};
+
+      // Small gold tick
+      if (Math.random() > 0.45) {
+        const delta = (Math.random() > 0.5 ? 1 : -1) * (Math.random() > 0.7 ? 2000 : 1000);
+        market.antam.price = Math.max(2200000, market.antam.price + delta);
+        market.antam.buyback = Math.max(1950000, market.antam.buyback + delta);
+        market.antam.history1B[market.antam.history1B.length - 1] = market.antam.price;
+        flashMap.antam = delta;
+      }
+
+      // Spot tick
+      const spotDelta = (Math.random() - 0.48) * 1.4;
+      market.spot.usdOz = Math.max(3200, market.spot.usdOz + spotDelta);
+      market.spot.chgUsdOz += spotDelta;
+      market.spot.usdIdr = Math.max(17500, market.spot.usdIdr + (Math.random() - 0.5) * 4);
+
+      // IHSG tick
+      const ihsgDelta = (Math.random() - 0.48) * 4.2;
+      market.ihsg.price = Number((market.ihsg.price + ihsgDelta).toFixed(2));
+      market.ihsg.historyIntraday[market.ihsg.historyIntraday.length - 1] = market.ihsg.price;
+      market.ihsg.history1B[market.ihsg.history1B.length - 1] = market.ihsg.price;
+      flashMap.ihsg = ihsgDelta;
+
+      // Random 3 stock ticks (rounded to IDX tick increments)
+      for (let i = 0; i < 3; i++) {
+        const s = market.stocks[Math.floor(Math.random() * market.stocks.length)];
+        const step = s.price >= 5000 ? 25 : s.price >= 2000 ? 10 : s.price >= 500 ? 5 : 1;
+        const move = Math.random() > 0.5 ? step : -step;
+        s.price = Math.max(50, s.price + move);
+        s.history[s.history.length - 1] = s.price;
+      }
+
+      renderKPIs(flashMap);
+      renderTickerTape();
+      if (state.activeTab === 'overview') {
+        renderOverviewMovers();
+        updateGoldCalculators();
+        if (charts.mainOverview) charts.mainOverview.update('none');
+      } else if (state.activeTab === 'gold') {
+        renderGoldTable();
+        updateGoldCalculators();
+        if (charts.goldDetail) charts.goldDetail.update('none');
+      } else if (state.activeTab === 'stocks') {
+        renderStocksTable();
+        if (charts.ihsgIntraday) charts.ihsgIntraday.update('none');
+      }
+      if (state.selectedStockCode) {
+        const s = market.stocks.find((x) => x.code === state.selectedStockCode);
+        if (s) {
+          document.getElementById('drawerPrice').textContent = fmtRp(s.price);
+          const pct = pctChange(s.price, s.prev);
+          const badge = document.getElementById('drawerBadge');
+          badge.textContent = fmtPct(pct);
+          badge.className = `text-[11px] font-bold px-2 py-0.5 rounded-full tnum ${pct >= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}`;
+        }
+      }
+
+      checkPriceAlerts();
+    }
+
+    let feedInterval = null;
+    function startFeed() {
+      if (feedInterval) clearInterval(feedInterval);
+      feedInterval = setInterval(simulateMarketTick, Math.max(1000, state.feedSpeed));
+      state.feedRunning = true;
+      document.getElementById('feedIcon').setAttribute('data-lucide', 'pause');
+      document.getElementById('headerLiveText').textContent = 'LIVE';
+      document.getElementById('headerLivePing').classList.remove('hidden');
+      document.getElementById('headerLiveDot').className = 'relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500';
+      safeIcons();
+    }
+    function stopFeed() {
+      if (feedInterval) clearInterval(feedInterval);
+      feedInterval = null;
+      state.feedRunning = false;
+      document.getElementById('feedIcon').setAttribute('data-lucide', 'play');
+      document.getElementById('headerLiveText').textContent = 'JEDA';
+      document.getElementById('headerLivePing').classList.add('hidden');
+      document.getElementById('headerLiveDot').className = 'relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-500';
+      safeIcons();
+    }
+
+    /* =====================================================================
+       EVENT BINDINGS & INIT
+       ===================================================================== */
+    function init() {
+      // Populate broker stock dropdown
+      const sel = document.getElementById('brokerStockFilter');
+      market.stocks.forEach((s) => {
+        const opt = document.createElement('option');
+        opt.value = s.code;
+        opt.textContent = `${s.code} — ${s.sector}`;
+        sel.appendChild(opt);
+      });
+
+      // Nav buttons
+      document.querySelectorAll('[data-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      document.querySelectorAll('[data-goto-tab]').forEach((el) => {
+        el.addEventListener('click', () => switchTab(el.dataset.gotoTab));
+      });
+
+      // Main chart toggles
+      document.querySelectorAll('.main-asset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mainAsset = btn.dataset.mainAsset;
+          updateActiveChipButtons();
+          renderMainOverviewChart();
+        });
+      });
+      document.querySelectorAll('.tf-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.timeframe = btn.dataset.tf;
+          updateActiveChipButtons();
+          renderMainOverviewChart();
+        });
+      });
+
+      // Gold calculators
+      ['quickGoldGrams', 'quickGoldBuyPrice', 'calcGoldWeight', 'calcGoldEntry'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', updateGoldCalculators);
+      });
+
+      // Stock search, category, sort
+      document.getElementById('stockSearchInput').addEventListener('input', (e) => {
+        state.stockSearch = e.target.value;
+        renderStocksTable();
+      });
+      document.querySelectorAll('.cat-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.stockCategory = btn.dataset.cat;
+          updateActiveChipButtons();
+          renderStocksTable();
+        });
+      });
+      document.querySelectorAll('.sort-btn').forEach((th) => {
+        th.addEventListener('click', () => {
+          const key = th.dataset.sort;
+          if (state.stockSort.key === key) {
+            state.stockSort.dir = state.stockSort.dir === 'asc' ? 'desc' : 'asc';
+          } else {
+            state.stockSort = { key, dir: 'desc' };
+          }
+          renderStocksTable();
+        });
+      });
+
+      // Delegate stock row click & star click
+      document.body.addEventListener('click', (e) => {
+        const starBtn = e.target.closest('[data-toggle-star]');
+        if (starBtn) {
+          e.stopPropagation();
+          toggleWatchlist(starBtn.dataset.toggleStar);
+          return;
+        }
+        const openStock = e.target.closest('[data-open-stock]');
+        if (openStock) {
+          openStockDrawer(openStock.dataset.openStock);
+          return;
+        }
+        const delAlert = e.target.closest('[data-del-alert]');
+        if (delAlert) {
+          const id = Number(delAlert.dataset.delAlert);
+          state.alerts = state.alerts.filter((a) => a.id !== id);
+          savePrefs({ alerts: state.alerts });
+          renderAlerts();
+          showToast('Alert Dihapus', 'Pengingat harga telah dihapus.', 'info');
+        }
+      });
+
+      // Drawer controls
+      document.getElementById('drawerCloseBtn').addEventListener('click', closeStockDrawer);
+      document.getElementById('drawerBackdrop').addEventListener('click', closeStockDrawer);
+      document.getElementById('drawerStarBtn').addEventListener('click', () => {
+        if (state.selectedStockCode) toggleWatchlist(state.selectedStockCode);
+      });
+
+      // Broker controls
+      document.getElementById('brokerStockFilter').addEventListener('change', (e) => {
+        state.brokerFilterStock = e.target.value;
+        renderBrokersView();
+      });
+      document.getElementById('brokerSearchInput').addEventListener('input', (e) => {
+        state.brokerSearch = e.target.value;
+        renderBrokersView();
+      });
+      document.querySelectorAll('.btype-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.brokerCategory = btn.dataset.btype;
+          updateActiveChipButtons();
+          renderBrokersView();
+        });
+      });
+
+      // Feed controls
+      document.getElementById('toggleFeedBtn').addEventListener('click', () => {
+        if (state.feedRunning) {
+          stopFeed();
+          showToast('Simulasi Dijeda', 'Pembaruan harga otomatis dihentikan sementara.', 'info');
+        } else {
+          startFeed();
+          showToast('Simulasi Aktif', 'Pembaruan harga live berjalan kembali.', 'emerald');
+        }
+      });
+      document.getElementById('manualRefreshBtn').addEventListener('click', () => {
+        simulateMarketTick();
+        showToast('Harga Diperbarui', 'Data tick simulasi telah disegarkan.', 'emerald');
+      });
+
+      // Theme dropdown & buttons
+      const themeBtn = document.getElementById('themeMenuBtn');
+      const themeDrop = document.getElementById('themeDropdown');
+      themeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = !themeDrop.classList.contains('hidden');
+        themeDrop.classList.toggle('hidden', open);
+        themeBtn.setAttribute('aria-expanded', String(!open));
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#themeDropdown') && !e.target.closest('#themeMenuBtn')) {
+          themeDrop.classList.add('hidden');
+          themeBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+      document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyTheme(btn.dataset.themeChoice);
+          themeDrop.classList.add('hidden');
+        });
+      });
+
+      // Security & Biometric bindings
+      document.getElementById('lockAppBtn').addEventListener('click', openLockScreen);
+      document.getElementById('testLockBtn').addEventListener('click', openLockScreen);
+
+      document.querySelectorAll('.bio-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.bioMode = btn.dataset.bioMode;
+          document.querySelectorAll('.bio-mode-btn').forEach((b) => {
+            const active = b.dataset.bioMode === state.bioMode;
+            b.classList.toggle('bg-emerald-500/20', active);
+            b.classList.toggle('text-emerald-300', active);
+            b.classList.toggle('text-slate-400', !active);
+          });
+          document.getElementById('bioIcon').setAttribute('data-lucide', state.bioMode === 'face' ? 'scan-face' : 'fingerprint');
+          const mTxt = state.bioMode === 'face' ? 'Face ID' : 'Sidik Jari'; document.getElementById('unlockBioLabel').textContent = getSavedCredentialId() ? `Verifikasi ${mTxt}` : `Daftarkan & Pindai ${mTxt}`;
+          safeIcons();
+        });
+      });
+
+      document.getElementById('biometricBtn').addEventListener('click', () => {
+        triggerBiometricAuth(state.bioMode === 'face' ? 'Face ID' : 'Sidik Jari');
+      });
+      document.getElementById('unlockBioAction').addEventListener('click', () => {
+        triggerBiometricAuth(state.bioMode === 'face' ? 'Face ID' : 'Sidik Jari');
+      });
+      document.getElementById('resetBioBtn').addEventListener('click', () => {
+        clearCredentialId();
+        updateBioStatusBadge();
+        showToast('Biometrik Direset', 'Kredensial WebAuthn lama dihapus. Pendaftaran ulang akan diminta saat membuka kunci berikutnya.', 'info');
+      });
+      document.getElementById('switchToPinBtn').addEventListener('click', () => {
+        document.getElementById('biometricView').classList.add('hidden');
+        document.getElementById('pinView').classList.remove('hidden');
+      });
+      document.getElementById('switchToBioBtn').addEventListener('click', () => {
+        document.getElementById('pinView').classList.add('hidden');
+        document.getElementById('biometricView').classList.remove('hidden');
+      });
+      document.querySelectorAll('.pin-key').forEach((k) => {
+        k.addEventListener('click', () => handlePinDigit(k.dataset.pin));
+      });
+      document.getElementById('pinClearBtn').addEventListener('click', () => {
+        state.pinBuffer = '';
+        updatePinDots();
+      });
+      document.getElementById('pinBackBtn').addEventListener('click', () => {
+        state.pinBuffer = state.pinBuffer.slice(0, -1);
+        updatePinDots();
+      });
+
+      // Settings biometric toggle & PIN update
+      const bioToggle = document.getElementById('settingBioToggle');
+      bioToggle.checked = state.bioEnabled;
+      bioToggle.addEventListener('change', (e) => {
+        state.bioEnabled = e.target.checked;
+        savePrefs({ bioEnabled: state.bioEnabled });
+        showToast('Pengaturan Keamanan', state.bioEnabled ? 'Kunci biometrik saat membuka diaktifkan.' : 'Kunci otomatis saat membuka dinonaktifkan.', 'emerald');
+      });
+
+      document.getElementById('savePinBtn').addEventListener('click', () => {
+        const val = document.getElementById('newPinInput').value.trim();
+        if (!/^\d{4}$/.test(val)) {
+          showToast('PIN Tidak Valid', 'Masukkan tepat 4 digit angka untuk PIN keamanan.', 'rose');
+          return;
+        }
+        state.pin = val;
+        savePrefs({ pin: val });
+        document.getElementById('newPinInput').value = '';
+        showToast('PIN Diperbarui', 'PIN keamanan baru berhasil disimpan.', 'emerald');
+      });
+
+      // Price alert creation
+      document.getElementById('alertForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const asset = document.getElementById('alertAsset').value;
+        const cond = document.getElementById('alertCond').value;
+        const target = parseFloat(document.getElementById('alertTarget').value);
+        if (!target || target <= 0) return;
+        state.alerts.unshift({ id: Date.now(), asset, cond, target, triggered: false });
+        savePrefs({ alerts: state.alerts });
+        document.getElementById('alertTarget').value = '';
+        renderAlerts();
+        showToast('Alert Ditambahkan', `Notifikasi aktif untuk ${asset} ${cond === 'lte' ? '≤' : '≥'} ${target.toLocaleString('id-ID')}.`, 'emerald');
+      });
+
+      // Initial render
+      applyTheme(state.theme, false);
+      updateActiveChipButtons();
+      renderKPIs();
+      renderTickerTape();
+      renderOverviewMovers();
+      renderOverviewBrokerSnap();
+      renderGoldTable();
+      updateGoldCalculators();
+      renderAlerts();
+      switchTab('overview');
+      startFeed();
+
+      if (state.bioEnabled) {
+        detectPlatformBiometric();
+      } else {
+        document.getElementById('lockScreen').classList.add('unlocked');
+      }
+
+      // Language quick button & cards
+      const langOrder = ['id', 'en', 'jv'];
+      document.getElementById('langQuickBtn').addEventListener('click', () => {
+        const next = langOrder[(langOrder.indexOf(state.lang) + 1) % langOrder.length];
+        applyLanguage(next);
+        showToast('Bahasa Diperbarui', next === 'id' ? 'Bahasa Indonesia aktif.' : next === 'en' ? 'English activated.' : 'Basa Jawa aktif.', 'emerald');
+      });
+      document.querySelectorAll('.lang-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyLanguage(btn.dataset.langChoice);
+          showToast('Bahasa Diperbarui', `Pilihan bahasa: ${btn.dataset.langChoice.toUpperCase()}`, 'emerald');
+        });
+      });
+
+      // Accent colors
+      document.querySelectorAll('.accent-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.accent = btn.dataset.accentChoice;
+          savePrefs({ accent: state.accent });
+          applyCustomization();
+          showToast('Warna Aksen', `Aksen diperbarui ke ${state.accent}.`, 'amber');
+        });
+      });
+
+      // Density, Currency, Feed speed
+      document.getElementById('settingDensity').addEventListener('change', (e) => {
+        state.density = e.target.value;
+        savePrefs({ density: state.density });
+        applyCustomization();
+      });
+      document.getElementById('settingCurrency').addEventListener('change', (e) => {
+        state.currency = e.target.value;
+        savePrefs({ currency: state.currency });
+        renderKPIs();
+        renderTickerTape();
+        renderOverviewMovers();
+        renderGoldTable();
+        updateGoldCalculators();
+        renderStocksTable();
+        showToast('Mata Uang', `Tampilan harga diubah ke ${state.currency}.`, 'emerald');
+      });
+      document.getElementById('settingFeedSpeed').addEventListener('change', (e) => {
+        state.feedSpeed = Number(e.target.value) || 3000;
+        savePrefs({ feedSpeed: state.feedSpeed });
+        if (state.feedRunning) startFeed();
+        showToast('Interval Live', `Kecepatan pembaruan: ${(state.feedSpeed / 1000).toFixed(1)} detik.`, 'info');
+      });
+
+      // Visual & chart toggles
+      document.getElementById('settingTickerToggle').addEventListener('change', (e) => {
+        state.showTicker = e.target.checked;
+        savePrefs({ showTicker: state.showTicker });
+        applyCustomization();
+      });
+      document.getElementById('settingAnimToggle').addEventListener('change', (e) => {
+        state.enableAnim = e.target.checked;
+        savePrefs({ enableAnim: state.enableAnim });
+        applyCustomization();
+      });
+      document.getElementById('settingFlashToggle').addEventListener('change', (e) => {
+        state.enableFlash = e.target.checked;
+        savePrefs({ enableFlash: state.enableFlash });
+      });
+      document.getElementById('settingChartFillToggle').addEventListener('change', (e) => {
+        state.chartFill = e.target.checked;
+        savePrefs({ chartFill: state.chartFill });
+        refreshAllChartThemes();
+      });
+      document.getElementById('settingChartSmooth').addEventListener('change', (e) => {
+        state.chartTension = Number(e.target.value);
+        savePrefs({ chartTension: state.chartTension });
+        refreshAllChartThemes();
+      });
+
+      // Reset All Settings Modal
+      const resetModal = document.getElementById('resetModal');
+      document.getElementById('openResetModalBtn').addEventListener('click', () => {
+        resetModal.classList.remove('closed');
+      });
+      document.getElementById('cancelResetBtn').addEventListener('click', () => {
+        resetModal.classList.add('closed');
+      });
+      resetModal.addEventListener('click', (e) => {
+        if (e.target === resetModal) resetModal.classList.add('closed');
+      });
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+        state.theme = 'dark';
+        state.lang = 'id';
+        state.accent = 'gold';
+        state.density = 'normal';
+        state.currency = 'IDR';
+        state.feedSpeed = 3000;
+        state.showTicker = true;
+        state.enableAnim = true;
+        state.enableFlash = true;
+        state.chartFill = true;
+        state.chartTension = 0.35;
+        state.watchlist = ['BBCA', 'BBRI', 'ANTM'];
+        state.alerts = [];
+        applyTheme('dark', false);
+        applyLanguage('id', false);
+        applyCustomization();
+        renderKPIs();
+        renderTickerTape();
+        renderOverviewMovers();
+        renderGoldTable();
+        renderStocksTable();
+        renderAlerts();
+        refreshAllChartThemes();
+        if (state.feedRunning) startFeed();
+        resetModal.classList.add('closed');
+        showToast('Reset Selesai', 'Semua pengaturan kembali ke default awal.', 'emerald');
+      });
+
+      // Apply saved language & customization on boot
+      applyLanguage(state.lang, false);
+      applyCustomization();
+      updateBioStatusBadge();
+      safeIcons();
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

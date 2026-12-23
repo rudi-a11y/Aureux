@@ -1,0 +1,24 @@
+{
+  "appId": "com.aureusidx.app",
+  "appName": "AureusIDX",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#070b14",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#070b14",
+      "overlaysWebView": false
+    },
+    "SplashScreen": {
+      "launchShowDuration": 400,
+      "backgroundColor": "#070b14",
+      "showSpinner": false
+    }
+  }
+}

@@ -1,0 +1,82 @@
+name: Build AureusIDX Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK (API 34)
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 34
+          packages: 'tools platform-tools platforms;android-34 build-tools;34.0.0'
+
+      - name: Prepare isolated Capacitor 6 workspace
+        run: |
+          rm -rf build-android
+          mkdir -p build-android
+          cp -r www build-android/www
+          cp capacitor.config.json build-android/capacitor.config.json
+          cp package.capacitor.json build-android/package.json
+
+      - name: Install Capacitor 6 dependencies
+        working-directory: build-android
+        run: npm install --no-audit --no-fund
+
+      - name: Generate Android project & sync Capacitor 6
+        working-directory: build-android
+        run: |
+          npx cap add android
+          node -e '
+            const fs = require("fs");
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(manifestPath, "utf8");
+            const perm = "<uses-permission android:name=\"android.permission.USE_BIOMETRIC\" />";
+            if (!xml.includes("android.permission.USE_BIOMETRIC")) {
+              xml = xml.replace("<application", perm + "\n    <application");
+              fs.writeFileSync(manifestPath, xml, "utf8");
+              console.log("Added USE_BIOMETRIC permission to AndroidManifest.xml");
+            }
+          '
+          npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: build-android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Rename and verify APK artifact
+        working-directory: build-android
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/debug/app-debug.apk release/AureusIDX-debug.apk
+          ls -lh release/AureusIDX-debug.apk
+
+      - name: Upload AureusIDX APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AureusIDX-debug-apk
+          path: build-android/release/AureusIDX-debug.apk
+          retention-days: 30
